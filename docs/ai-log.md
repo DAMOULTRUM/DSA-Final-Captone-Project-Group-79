@@ -22,6 +22,11 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What came back:**  The missing event-search tests in test/eventSearch.test.js was added to match test prototype.
 - **What was wrong (or "nothing"):** All went well
 
+### Prompt 3: Build 2 domain and search implementation
+- **What I asked:** Add event creation metadata and publication, stable merge sort, event filtering and sorting, and tests for the Build 2 acceptance criteria.
+- **What came back:** Added the domain search/sorting functions, event publication support, and 28 passing tests.
+- **What was wrong (or "nothing"):** The Build 1 event model and demo did not include Build 2's required city, venue, date, and published state. I extended the event model and updated the demo to publish before booking.
+
 ## Build 3
 
 ### Prompt 1: Build 3 prompt (docs/build-3.md)
