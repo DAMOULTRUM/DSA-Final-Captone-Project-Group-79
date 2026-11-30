@@ -36,6 +36,11 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 FK (Foreign Key) which links a record to a related record in another table are missing.
 - I encounter error EADDRINUSE while running npm start, troubleshoot using AI which remove the old server.
 
+### Prompt 2: Build 3 server and lifecycle implementation
+- **What I asked:** Implement the Build 3 state machine, parameterized router, Node HTTP server, static-file serving, port configuration, and tests.
+- **What came back:** Added the server modules, protected static serving against traversal, covered state transitions and HTTP errors, and verified the suite.
+- **What was wrong (or "nothing"):** The architecture document already had all three requested diagrams and layer permissions, so I left it unchanged. The new implementation passed the existing Build 2 tests as well as the Build 3 tests.
+
 ## Build 4
 
 ### Prompt 1: Build 4 prompt (docs/build-4.md)
