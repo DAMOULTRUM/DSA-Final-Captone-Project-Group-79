@@ -138,7 +138,7 @@ Invoke-TicketingApiJson -Uri "$API/api/bookings" -UserId $ATTENDEE_ID -Body @{
 }
 ```
 
-`201` with a `pending` booking, its `totalCents`, and its `reference`. Copy the
+`201` with a `pending` booking, its `amountCents`, and its `reference`. Copy the
 reference:
 
 ```powershell

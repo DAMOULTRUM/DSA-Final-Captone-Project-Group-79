@@ -1,0 +1,65 @@
+export function createMemoryRepository() {
+  const events = new Map();
+  const bookings = new Map();
+
+  return {
+    async createEvent(event) {
+      events.set(event.id, event);
+      return event;
+    },
+
+    async getEvent(eventId) {
+      return events.get(eventId) ?? null;
+    },
+
+    async updateEvent(event) {
+      events.set(event.id, event);
+      return event;
+    },
+
+    async listEvents() {
+      return Array.from(events.values());
+    },
+
+    async addTier(eventId, tier) {
+      const event = events.get(eventId);
+      if (!event) {
+        return null;
+      }
+      event.tiers.push(tier);
+      return tier;
+    },
+
+    async getTier(eventId, tierId) {
+      const event = events.get(eventId);
+      return event?.tiers.find((tier) => tier.id === tierId) ?? null;
+    },
+
+    async updateTier(tier) {
+      const event = events.get(tier.eventId);
+      if (!event) {
+        return null;
+      }
+      const index = event.tiers.findIndex((storedTier) => storedTier.id === tier.id);
+      if (index < 0) {
+        return null;
+      }
+      event.tiers[index] = tier;
+      return tier;
+    },
+
+    async createBooking(booking) {
+      bookings.set(booking.reference, booking);
+      return booking;
+    },
+
+    async getBookingByReference(reference) {
+      return bookings.get(reference) ?? null;
+    },
+
+    async updateBooking(booking) {
+      bookings.set(booking.reference, booking);
+      return booking;
+    },
+  };
+}

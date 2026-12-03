@@ -4,6 +4,10 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
+import { createMemoryRepository } from '../repositories/memory.js';
+import { createEventService } from '../services/eventService.js';
+import { createBookingService } from '../services/bookingService.js';
+import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
 import { createRouter } from './router.js';
 
 const DEFAULT_PUBLIC_DIR = fileURLToPath(new URL('../../public/', import.meta.url));
@@ -23,11 +27,14 @@ const ERROR_STATUSES = new Map([
   ['VALIDATION', 400],
   ['INVALID_JSON', 400],
   ['PAYLOAD_TOO_LARGE', 413],
+  ['AUTH_REQUIRED', 401],
   ['NOT_FOUND', 404],
   ['FORBIDDEN', 403],
   ['INVALID_STATE', 409],
   ['INVALID_TRANSITION', 409],
   ['CONFLICT', 409],
+  ['SOLD_OUT', 409],
+  ['PAYMENT_DECLINED', 402],
 ]);
 
 function sendJson(response, statusCode, value) {
@@ -142,9 +149,95 @@ async function serveStatic(request, response, publicDir, pathname) {
   });
 }
 
-export function createApp({ router = createRouter(), publicDir = DEFAULT_PUBLIC_DIR } = {}) {
+function requireUserId(request) {
+  const userId = request.headers['x-user-id'];
+  if (typeof userId !== 'string' || userId.trim().length === 0) {
+    throw new DomainError('The x-user-id header is required.', 'AUTH_REQUIRED');
+  }
+  return userId.trim();
+}
+
+function sendResult(response, statusCode, value) {
+  sendJson(response, statusCode, value);
+}
+
+export function createApp({
+  router = createRouter(),
+  publicDir = DEFAULT_PUBLIC_DIR,
+  repository = createMemoryRepository(),
+  paymentGateway = createMockPaymentGateway(),
+} = {}) {
+  const eventService = createEventService(repository);
+  const bookingService = createBookingService(repository, paymentGateway);
+
   router.get('/health', (_request, response) => {
     sendJson(response, 200, { status: 'ok' });
+  });
+
+  router.post('/api/events', async (request, response) => {
+    const event = await eventService.createEvent(request.body, requireUserId(request));
+    sendResult(response, 201, { event });
+  });
+
+  router.post('/api/events/:id/tiers', async (request, response, params) => {
+    const tier = await eventService.addTier(
+      params.id,
+      request.body,
+      requireUserId(request),
+    );
+    sendResult(response, 201, { tier });
+  });
+
+  router.post('/api/events/:id/publish', async (request, response, params) => {
+    const event = await eventService.publishEvent(params.id, requireUserId(request));
+    sendResult(response, 200, { event });
+  });
+
+  router.get('/api/events', async (request, response) => {
+    const url = new URL(request.url, 'http://localhost');
+    const criteria = {};
+    for (const key of ['q', 'city', 'from', 'to']) {
+      if (url.searchParams.has(key)) {
+        criteria[key] = url.searchParams.get(key);
+      }
+    }
+    if (url.searchParams.has('maxPriceCents')) {
+      const rawPrice = url.searchParams.get('maxPriceCents');
+      criteria.maxPriceCents = rawPrice === '' ? Number.NaN : Number(rawPrice);
+    }
+    if (url.searchParams.has('onlyAvailable')) {
+      const rawAvailability = url.searchParams.get('onlyAvailable');
+      if (rawAvailability !== 'true' && rawAvailability !== 'false') {
+        throw new DomainError('onlyAvailable must be "true" or "false".', 'VALIDATION');
+      }
+      criteria.onlyAvailable = rawAvailability === 'true';
+    }
+
+    const sortBy = url.searchParams.get('sortBy') ?? url.searchParams.get('sort') ?? 'date';
+    const events = await eventService.searchEvents(criteria, sortBy);
+    sendResult(response, 200, events);
+  });
+
+  router.post('/api/bookings', async (request, response) => {
+    const booking = await bookingService.bookTickets(request.body, requireUserId(request));
+    sendResult(response, 201, { booking });
+  });
+
+  router.post('/api/bookings/:reference/pay', async (request, response, params) => {
+    const booking = await bookingService.payBooking(
+      params.reference,
+      requireUserId(request),
+      request.body,
+    );
+    sendResult(response, 200, { booking });
+  });
+
+  router.post('/api/bookings/:reference/cancel', async (request, response, params) => {
+    const booking = await bookingService.cancelBooking(
+      params.reference,
+      requireUserId(request),
+    );
+    sendResult(response, 200, { booking });
   });
 
   return createServer((request, response) => {
