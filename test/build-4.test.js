@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { once } from 'node:events';
 import { createApp } from '../src/http/app.js';
+import { createMemoryRepository } from '../src/repositories/memory.js';
 
 async function withServer(run, options) {
-  const server = createApp(options);
+  const server = createApp({
+    ...options,
+    repository: options?.repository ?? createMemoryRepository(),
+  });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();

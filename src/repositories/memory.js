@@ -1,3 +1,5 @@
+import { DomainError } from '../domain/errors.js';
+
 export function createMemoryRepository() {
   const events = new Map();
   const bookings = new Map();
@@ -49,6 +51,16 @@ export function createMemoryRepository() {
     },
 
     async createBooking(booking) {
+      const event = events.get(booking.eventId);
+      const tier = event?.tiers.find((storedTier) => storedTier.id === booking.tierId);
+      if (!tier) {
+        throw new DomainError(`Tier "${booking.tierId}" was not found.`, 'NOT_FOUND');
+      }
+      if (tier.available < booking.quantity) {
+        throw new DomainError(`Only ${tier.available} ticket(s) remain in "${tier.name}".`, 'SOLD_OUT');
+      }
+      tier.available -= booking.quantity;
+      tier.sold += booking.quantity;
       bookings.set(booking.reference, booking);
       return booking;
     },

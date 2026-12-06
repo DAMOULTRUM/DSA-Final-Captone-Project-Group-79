@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
-import { createMemoryRepository } from '../repositories/memory.js';
+import { createSqliteRepository } from '../repositories/sqlite.js';
 import { createEventService } from '../services/eventService.js';
 import { createBookingService } from '../services/bookingService.js';
 import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
@@ -164,11 +164,13 @@ function sendResult(response, statusCode, value) {
 export function createApp({
   router = createRouter(),
   publicDir = DEFAULT_PUBLIC_DIR,
-  repository = createMemoryRepository(),
+  repository,
   paymentGateway = createMockPaymentGateway(),
 } = {}) {
-  const eventService = createEventService(repository);
-  const bookingService = createBookingService(repository, paymentGateway);
+  const ownsRepository = repository === undefined;
+  const activeRepository = repository ?? createSqliteRepository();
+  const eventService = createEventService(activeRepository);
+  const bookingService = createBookingService(activeRepository, paymentGateway);
 
   router.get('/health', (_request, response) => {
     sendJson(response, 200, { status: 'ok' });
@@ -240,7 +242,7 @@ export function createApp({
     sendResult(response, 200, { booking });
   });
 
-  return createServer((request, response) => {
+  const server = createServer((request, response) => {
     void (async () => {
       try {
         const url = new URL(request.url, 'http://localhost');
@@ -275,4 +277,8 @@ export function createApp({
       }
     })();
   });
+  if (ownsRepository) {
+    server.on('close', () => activeRepository.close());
+  }
+  return server;
 }

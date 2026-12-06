@@ -52,3 +52,15 @@ FK (Foreign Key) which links a record to a related record in another table are m
 - **What I asked:** Help diagnose why my event-creation request returned `INVALID_JSON`.
 - **What came back:** A PowerShell-safe approach that writes the JSON body to a temporary UTF-8 file and sends it with `curl.exe --data-binary`.
 - **What was wrong (or "nothing"):** The original inline `--data-raw "$BODY"` command did not preserve the JSON quotes in this PowerShell setup. The temporary-file method worked and returned `201 Created`.
+
+## Build 5
+
+### Prompt 1: SQLite persistence and oversell reproduction (docs/build-5.md)
+- **What I asked:** Add the SQLite schema and repository, an idempotent seed script, persistent server storage, and a 50-request oversell demo without fixing the race yet.
+- **What came back:** Added the SQLite-backed repository and server default, seed and oversell scripts, and persistence coverage; the demo produced 50 successful bookings for one seat.
+- **What was wrong (or "nothing"):** Concurrent booking records exceeded capacity while stale writes left the sold count at 1. I left this race unfixed as requested so Build 5's fix can follow as a separate step.
+
+### Prompt 2: Atomic ticket reservation (docs/build-5.md)
+- **What I asked:** Fix the oversell race with a conditional SQLite update, report `SOLD_OUT` for losing bookings, and test 50 simultaneous attempts.
+- **What came back:** The repository now reserves seats and inserts each booking in one transaction; the regression test expects one success and 49 `SOLD_OUT` results.
+- **What was wrong (or "nothing"):** The first booking flow checked and updated inventory in separate calls, so competing requests could all pass the check. I moved the inventory decision into the conditional database update.

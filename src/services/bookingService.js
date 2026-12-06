@@ -57,9 +57,6 @@ export function createBookingService(repository, paymentGateway) {
       if (!tier) {
         throw new DomainError(`Tier "${tierId}" was not found.`, 'NOT_FOUND');
       }
-      if (tier.available < quantity) {
-        throw new DomainError(`Only ${tier.available} ticket(s) remain in "${tier.name}".`, 'SOLD_OUT');
-      }
       const amountCents = tier.priceCents * quantity;
       if (!Number.isSafeInteger(amountCents)) {
         invalid('Booking total exceeds the safe whole-cent range.');
@@ -80,9 +77,6 @@ export function createBookingService(repository, paymentGateway) {
         amountCents,
         status: 'pending',
       };
-      tier.available -= quantity;
-      tier.sold += quantity;
-      await repository.updateTier(tier);
       await repository.createBooking(booking);
       return booking;
     },
