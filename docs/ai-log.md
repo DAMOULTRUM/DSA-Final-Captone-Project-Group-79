@@ -64,3 +64,10 @@ FK (Foreign Key) which links a record to a related record in another table are m
 - **What I asked:** Fix the oversell race with a conditional SQLite update, report `SOLD_OUT` for losing bookings, and test 50 simultaneous attempts.
 - **What came back:** The repository now reserves seats and inserts each booking in one transaction; the regression test expects one success and 49 `SOLD_OUT` results.
 - **What was wrong (or "nothing"):** The first booking flow checked and updated inventory in separate calls, so competing requests could all pass the check. I moved the inventory decision into the conditional database update.
+
+## Build 6
+
+### Prompt 1: Frontend on mock data (docs/build-6.md)
+- **What I asked:** Create the event browser, event details and checkout pages using accessible vanilla JavaScript, mock API functions, safe DOM construction, filtering, whole-cent price formatting, and a retryable mock payment.
+- **What came back:** Added the responsive pages, mock events/API, DOM helper, sold-out tier handling, a 10-minute countdown, and a declined-payment retry flow.
+- **What was wrong (or "nothing"):** The prompt did not set a seat-hold duration, so I chose 10 minutes and displayed that duration before checkout. The existing static-page test also expected the old placeholder heading, so I updated it for the new homepage.

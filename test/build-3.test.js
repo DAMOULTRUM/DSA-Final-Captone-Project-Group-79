@@ -173,7 +173,7 @@ test('HTTP server serves public files and blocks traversal outside public/', asy
   await withServer(async (baseUrl) => {
     const page = await fetch(`${baseUrl}/`);
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /<h1>Event Ticketing<\/h1>/);
+    assert.match(await page.text(), /id="hero-title">Make room for/);
 
     const traversal = await fetch(`${baseUrl}/%2e%2e/README.md`);
     assert.equal(traversal.status, 404);

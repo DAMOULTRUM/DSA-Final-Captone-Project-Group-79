@@ -3,12 +3,95 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing</title>
+    <meta name="description" content="Find live music, festivals, and events across Nigeria.">
+    <title>Discover events | OpenStage</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/pages/home.js"></script>
   </head>
   <body>
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="OpenStage home">
+        <span class="brand__mark" aria-hidden="true">O</span>
+        <span>openstage</span>
+      </a>
+      <a class="header-link" href="#events">Explore events <span aria-hidden="true">↘</span></a>
+    </header>
+
     <main>
-      <h1>Event Ticketing</h1>
-      <p>The server is running.</p>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero__copy">
+          <p class="eyebrow"><span class="eyebrow__dot"></span> Your next great story starts here</p>
+          <h1 id="hero-title">Make room for<br><span>something live.</span></h1>
+          <p class="hero__description">
+            Find the sounds, flavours and ideas bringing people together across Nigeria.
+          </p>
+          <a class="button button--light" href="#events">Find your event <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero__art" aria-hidden="true">
+          <div class="hero__sun"></div>
+          <div class="hero__orbit hero__orbit--one"></div>
+          <div class="hero__orbit hero__orbit--two"></div>
+          <div class="hero__ticket">
+            <span class="hero__ticket-kicker">LIVE / 2027</span>
+            <span class="hero__ticket-title">Be<br>there.</span>
+            <span class="hero__ticket-line"></span>
+            <span class="hero__ticket-meta">LAGOS · ABUJA · IBADAN</span>
+          </div>
+          <span class="hero__spark hero__spark--one">✳</span>
+          <span class="hero__spark hero__spark--two">✳</span>
+        </div>
+      </section>
+
+      <section class="discovery" id="events" aria-labelledby="events-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow eyebrow--dark">The good stuff</p>
+            <h2 id="events-heading">Find your kind of <span>live.</span></h2>
+          </div>
+          <p class="section-heading__note">Fresh plans, right around the corner.</p>
+        </div>
+
+        <form class="filter-panel" id="search-form">
+          <div class="filter-field filter-field--search">
+            <label for="search-query">Search events</label>
+            <input id="search-query" name="q" type="search" placeholder="Artist, event or venue">
+          </div>
+          <div class="filter-field">
+            <label for="city-filter">City</label>
+            <input id="city-filter" name="city" type="text" placeholder="Any city">
+          </div>
+          <div class="filter-field">
+            <label for="max-price">Maximum price (₦)</label>
+            <input id="max-price" name="maxPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="No limit">
+          </div>
+          <div class="filter-field">
+            <label for="sort-by">Sort by</label>
+            <select id="sort-by" name="sort">
+              <option value="date">Soonest</option>
+              <option value="price">Price: low to high</option>
+              <option value="availability">Most seats</option>
+            </select>
+          </div>
+          <button class="button button--primary filter-panel__submit" type="submit">Show events <span aria-hidden="true">→</span></button>
+        </form>
+
+        <div class="results-heading">
+          <h3>Coming up</h3>
+          <p id="result-count" class="muted" aria-live="polite">Loading events…</p>
+        </div>
+        <div class="event-grid" id="event-list" aria-live="polite"></div>
+        <p class="empty-state" id="empty-state" hidden>No events match those filters. Try changing your search.</p>
+        <p class="error-message" id="home-error" role="alert" hidden></p>
+      </section>
     </main>
+
+    <footer class="site-footer">
+      <a class="brand brand--footer" href="index.html">
+        <span class="brand__mark" aria-hidden="true">O</span>
+        <span>openstage</span>
+      </a>
+      <p>Good nights make good stories.</p>
+      <span class="site-footer__year">Made for being there · 2027</span>
+    </footer>
   </body>
 </html>
