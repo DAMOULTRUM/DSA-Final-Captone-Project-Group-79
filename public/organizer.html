@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Create and publish events on OpenStage.">
+    <title>Organizer dashboard | OpenStage</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/pages/organizer.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="index.html"><span class="brand__mark" aria-hidden="true">O</span><span>openstage</span></a>
+      <a class="header-link" href="index.html">Browse events</a>
+    </header>
+    <main class="account-page">
+      <p class="eyebrow eyebrow--dark">Organizer studio</p>
+      <h1 class="account-title">Bring your event to life.</h1>
+      <p class="page-status" id="organizer-status" role="status" aria-live="polite">Loading organizer dashboard…</p>
+      <p class="error-message" id="organizer-error" role="alert" hidden></p>
+      <section class="account-panel" id="event-panel" hidden>
+        <h2>Create an event</h2>
+        <form id="event-form" class="account-form">
+          <label>Event title<input name="title" required></label>
+          <label>City<input name="city" required></label>
+          <label>Venue<input name="venue" required></label>
+          <label>Date and time<input name="date" type="datetime-local" required></label>
+          <button class="button button--primary" type="submit">Create draft event</button>
+        </form>
+      </section>
+      <section class="account-panel" id="tier-panel" hidden>
+        <h2 id="current-event-title">Add ticket tiers</h2>
+        <form id="tier-form" class="account-form">
+          <label>Tier name<input name="name" required></label>
+          <label>Price (in kobo / cents)<input name="priceCents" type="number" min="0" step="1" required></label>
+          <label>Capacity<input name="capacity" type="number" min="1" step="1" required></label>
+          <button class="button button--primary" type="submit">Add tier</button>
+        </form>
+        <button class="button button--light" id="publish-button" type="button" disabled>Publish event</button>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <a class="brand brand--footer" href="index.html"><span class="brand__mark" aria-hidden="true">O</span><span>openstage</span></a>
+      <p>Good nights make good stories.</p>
+      <span class="site-footer__year">Organizer dashboard</span>
+    </footer>
+  </body>
+</html>

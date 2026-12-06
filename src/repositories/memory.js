@@ -3,8 +3,29 @@ import { DomainError } from '../domain/errors.js';
 export function createMemoryRepository() {
   const events = new Map();
   const bookings = new Map();
+  const users = new Map();
+  const usersByEmail = new Map();
 
   return {
+    async createUser(user) {
+      if (usersByEmail.has(user.email)) {
+        const error = new Error('Email must be unique.');
+        error.code = 'ERR_SQLITE_CONSTRAINT_UNIQUE';
+        throw error;
+      }
+      users.set(user.id, user);
+      usersByEmail.set(user.email, user);
+      return user;
+    },
+
+    async getUserByEmail(email) {
+      return usersByEmail.get(email) ?? null;
+    },
+
+    async getUserById(userId) {
+      return users.get(userId) ?? null;
+    },
+
     async createEvent(event) {
       events.set(event.id, event);
       return event;
@@ -67,6 +88,10 @@ export function createMemoryRepository() {
 
     async getBookingByReference(reference) {
       return bookings.get(reference) ?? null;
+    },
+
+    async listBookingsByAttendee(attendeeId) {
+      return Array.from(bookings.values()).filter((booking) => booking.attendeeId === attendeeId);
     },
 
     async updateBooking(booking) {

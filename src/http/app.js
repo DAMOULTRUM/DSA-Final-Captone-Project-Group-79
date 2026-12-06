@@ -8,6 +8,9 @@ import { createSqliteRepository } from '../repositories/sqlite.js';
 import { createEventService } from '../services/eventService.js';
 import { createBookingService } from '../services/bookingService.js';
 import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
+import { createAuthService } from '../services/authService.js';
+import { requireRole, requireUser } from './guards.js';
+import { registerAuthRoutes } from '../routes/auth.js';
 import { createRouter } from './router.js';
 
 const DEFAULT_PUBLIC_DIR = fileURLToPath(new URL('../../public/', import.meta.url));
@@ -27,7 +30,9 @@ const ERROR_STATUSES = new Map([
   ['VALIDATION', 400],
   ['INVALID_JSON', 400],
   ['PAYLOAD_TOO_LARGE', 413],
-  ['AUTH_REQUIRED', 401],
+  ['UNAUTHENTICATED', 401],
+  ['INVALID_CREDENTIALS', 401],
+  ['EMAIL_TAKEN', 409],
   ['NOT_FOUND', 404],
   ['FORBIDDEN', 403],
   ['INVALID_STATE', 409],
@@ -149,14 +154,6 @@ async function serveStatic(request, response, publicDir, pathname) {
   });
 }
 
-function requireUserId(request) {
-  const userId = request.headers['x-user-id'];
-  if (typeof userId !== 'string' || userId.trim().length === 0) {
-    throw new DomainError('The x-user-id header is required.', 'AUTH_REQUIRED');
-  }
-  return userId.trim();
-}
-
 function sendResult(response, statusCode, value) {
   sendJson(response, statusCode, value);
 }
@@ -166,33 +163,58 @@ export function createApp({
   publicDir = DEFAULT_PUBLIC_DIR,
   repository,
   paymentGateway = createMockPaymentGateway(),
+  tokenSecret = process.env.AUTH_TOKEN_SECRET,
+  tokenExpiresInSeconds,
 } = {}) {
+  if (typeof tokenSecret !== 'string' || tokenSecret.length === 0) {
+    throw new Error('AUTH_TOKEN_SECRET must be set before creating the application.');
+  }
   const ownsRepository = repository === undefined;
   const activeRepository = repository ?? createSqliteRepository();
   const eventService = createEventService(activeRepository);
   const bookingService = createBookingService(activeRepository, paymentGateway);
+  const authService = createAuthService(activeRepository, {
+    secret: tokenSecret,
+    expiresInSeconds: tokenExpiresInSeconds,
+  });
+  const guardOptions = {
+    getUserById: (userId) => activeRepository.getUserById(userId),
+    secret: tokenSecret,
+  };
+  const authenticate = (request) => requireUser(request, guardOptions);
+  const requireOrganizer = requireRole('organizer', guardOptions);
+  const requireAttendee = requireRole('attendee', guardOptions);
+
+  registerAuthRoutes(router, authService, { requireUser: authenticate });
 
   router.get('/health', (_request, response) => {
     sendJson(response, 200, { status: 'ok' });
   });
 
   router.post('/api/events', async (request, response) => {
-    const event = await eventService.createEvent(request.body, requireUserId(request));
+    const user = await requireOrganizer(request);
+    const event = await eventService.createEvent(request.body, user.id);
     sendResult(response, 201, { event });
   });
 
   router.post('/api/events/:id/tiers', async (request, response, params) => {
+    const user = await requireOrganizer(request);
     const tier = await eventService.addTier(
       params.id,
       request.body,
-      requireUserId(request),
+      user.id,
     );
     sendResult(response, 201, { tier });
   });
 
   router.post('/api/events/:id/publish', async (request, response, params) => {
-    const event = await eventService.publishEvent(params.id, requireUserId(request));
+    const user = await requireOrganizer(request);
+    const event = await eventService.publishEvent(params.id, user.id);
     sendResult(response, 200, { event });
+  });
+
+  router.get('/api/events/:id', async (_request, response, params) => {
+    sendResult(response, 200, { event: await eventService.getEvent(params.id) });
   });
 
   router.get('/api/events', async (request, response) => {
@@ -221,23 +243,37 @@ export function createApp({
   });
 
   router.post('/api/bookings', async (request, response) => {
-    const booking = await bookingService.bookTickets(request.body, requireUserId(request));
+    const user = await requireAttendee(request);
+    const booking = await bookingService.bookTickets(request.body, user.id);
     sendResult(response, 201, { booking });
   });
 
+  router.get('/api/bookings', async (request, response) => {
+    const user = await requireAttendee(request);
+    sendResult(response, 200, await bookingService.listBookings(user.id));
+  });
+
+  router.get('/api/bookings/:reference', async (request, response, params) => {
+    const user = await requireAttendee(request);
+    const booking = await bookingService.getBooking(params.reference, user.id);
+    sendResult(response, 200, { booking });
+  });
+
   router.post('/api/bookings/:reference/pay', async (request, response, params) => {
+    const user = await requireAttendee(request);
     const booking = await bookingService.payBooking(
       params.reference,
-      requireUserId(request),
+      user.id,
       request.body,
     );
     sendResult(response, 200, { booking });
   });
 
   router.post('/api/bookings/:reference/cancel', async (request, response, params) => {
+    const user = await requireAttendee(request);
     const booking = await bookingService.cancelBooking(
       params.reference,
-      requireUserId(request),
+      user.id,
     );
     sendResult(response, 200, { booking });
   });

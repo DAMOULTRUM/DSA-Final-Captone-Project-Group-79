@@ -28,6 +28,14 @@ function assertOrganizer(event, organizerId) {
 
 export function createEventService(repository) {
   return {
+    async getEvent(eventId) {
+      const event = await repository.getEvent(eventId);
+      if (!event || event.status !== 'published') {
+        throw new DomainError(`Event "${eventId}" was not found.`, 'NOT_FOUND');
+      }
+      return event;
+    },
+
     async createEvent(input, organizerId) {
       validateInput(input, 'Event');
       const title = requiredText(input.title, 'Event title');

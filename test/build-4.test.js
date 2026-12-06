@@ -6,6 +6,7 @@ import { createMemoryRepository } from '../src/repositories/memory.js';
 
 async function withServer(run, options) {
   const server = createApp({
+    tokenSecret: 'build-4-test-secret',
     ...options,
     repository: options?.repository ?? createMemoryRepository(),
   });
@@ -23,7 +24,27 @@ async function withServer(run, options) {
 async function request(baseUrl, path, { method = 'GET', userId, body } = {}) {
   const headers = {};
   if (userId) {
-    headers['x-user-id'] = userId;
+    const cacheKey = `${baseUrl}:${userId}`;
+    let token = authTokens.get(cacheKey);
+    if (!token) {
+      const role = userId.startsWith('organizer')
+        ? 'organizer'
+        : userId.startsWith('staff')
+          ? 'staff'
+          : 'attendee';
+      const signup = await fetch(`${baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: `${userId}@example.test`,
+          password: 'test-password-123',
+          role,
+        }),
+      });
+      token = (await signup.json()).token;
+      authTokens.set(cacheKey, token);
+    }
+    headers.authorization = `Bearer ${token}`;
   }
   if (body !== undefined) {
     headers['content-type'] = 'application/json';
@@ -35,6 +56,8 @@ async function request(baseUrl, path, { method = 'GET', userId, body } = {}) {
   });
   return { response, data: await response.json() };
 }
+
+const authTokens = new Map();
 
 async function createPublishedEvent(baseUrl) {
   const created = await request(baseUrl, '/api/events', {
@@ -215,7 +238,8 @@ test('unpaid bookings can be cancelled by their owner and restore inventory', as
       method: 'POST',
       userId: 'attendee-2',
     });
-    assert.equal(wrongOwner.response.status, 403);
+    assert.equal(wrongOwner.response.status, 404);
+    assert.equal(wrongOwner.data.error.code, 'NOT_FOUND');
 
     const cancelled = await request(baseUrl, `/api/bookings/${reference}/cancel`, {
       method: 'POST',
@@ -241,7 +265,7 @@ test('unpaid bookings can be cancelled by their owner and restore inventory', as
   });
 });
 
-test('API returns consistent JSON errors and requires x-user-id', async () => {
+test('API returns consistent JSON errors and requires a bearer token', async () => {
   await withServer(async (baseUrl) => {
     const missingIdentity = await request(baseUrl, '/api/events', {
       method: 'POST',
@@ -250,7 +274,7 @@ test('API returns consistent JSON errors and requires x-user-id', async () => {
     assert.equal(missingIdentity.response.status, 401);
     assert.deepEqual(Object.keys(missingIdentity.data), ['error']);
     assert.deepEqual(Object.keys(missingIdentity.data.error).sort(), ['code', 'message']);
-    assert.equal(missingIdentity.data.error.code, 'AUTH_REQUIRED');
+    assert.equal(missingIdentity.data.error.code, 'UNAUTHENTICATED');
 
     const badSearch = await request(baseUrl, '/api/events?sortBy=unknown');
     assert.equal(badSearch.response.status, 400);

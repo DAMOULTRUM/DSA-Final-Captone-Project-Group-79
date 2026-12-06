@@ -63,6 +63,19 @@ export function createSqliteRepository(database = openDatabase()) {
      (id, reference, attendee_id, event_id, tier_id, quantity, amount_cents, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  const getUserByIdStatement = database.prepare('SELECT * FROM users WHERE id = ?');
+  const getUserByEmailStatement = database.prepare('SELECT * FROM users WHERE email = ?');
+
+  function userFromRow(row) {
+    return row
+      ? {
+          id: row.id,
+          email: row.email,
+          passwordHash: row.password_hash,
+          role: row.role,
+        }
+      : null;
+  }
 
   function getEvent(eventId) {
     const row = getEventStatement.get(eventId);
@@ -79,8 +92,25 @@ export function createSqliteRepository(database = openDatabase()) {
   }
 
   return {
+    async createUser(user) {
+      database.prepare(
+        'INSERT INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)',
+      ).run(user.id, user.email, user.passwordHash, user.role);
+      return user;
+    },
+
+    async getUserByEmail(email) {
+      return userFromRow(getUserByEmailStatement.get(email));
+    },
+
+    async getUserById(userId) {
+      return userFromRow(getUserByIdStatement.get(userId));
+    },
+
     async createEvent(event) {
-      ensureUser.run(event.organizerId);
+      database.prepare(
+        "INSERT INTO users (id, role) VALUES (?, 'organizer') ON CONFLICT (id) DO NOTHING",
+      ).run(event.organizerId);
       database.prepare(
         `INSERT INTO events (id, organizer_id, title, city, venue, date, status)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -197,6 +227,12 @@ export function createSqliteRepository(database = openDatabase()) {
     async getBookingByReference(reference) {
       const row = getBookingStatement.get(reference);
       return row ? bookingFromRow(row) : null;
+    },
+
+    async listBookingsByAttendee(attendeeId) {
+      return database.prepare(
+        'SELECT * FROM bookings WHERE attendee_id = ? ORDER BY rowid DESC',
+      ).all(attendeeId).map(bookingFromRow);
     },
 
     async updateBooking(booking) {

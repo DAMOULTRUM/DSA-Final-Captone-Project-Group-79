@@ -19,9 +19,12 @@ function validateInput(input, label) {
   }
 }
 
-function assertOwner(booking, userId) {
+function assertOwner(booking, userId, conceal = false) {
   if (booking.attendeeId !== userId) {
-    throw new DomainError('Only the attendee who made this booking may manage it.', 'FORBIDDEN');
+    throw new DomainError(
+      conceal ? 'Booking was not found.' : 'Only the attendee who made this booking may manage it.',
+      conceal ? 'NOT_FOUND' : 'FORBIDDEN',
+    );
   }
 }
 
@@ -36,6 +39,16 @@ async function findBooking(repository, reference) {
 
 export function createBookingService(repository, paymentGateway) {
   return {
+    async listBookings(attendeeId) {
+      return repository.listBookingsByAttendee(requiredText(attendeeId, 'Attendee id'));
+    },
+
+    async getBooking(reference, attendeeId) {
+      const booking = await findBooking(repository, reference);
+      assertOwner(booking, requiredText(attendeeId, 'Attendee id'), true);
+      return booking;
+    },
+
     async bookTickets(input, attendeeId) {
       validateInput(input, 'Booking');
       const eventId = requiredText(input.eventId, 'Event id');
@@ -105,7 +118,7 @@ export function createBookingService(repository, paymentGateway) {
 
     async cancelBooking(reference, attendeeId) {
       const booking = await findBooking(repository, reference);
-      assertOwner(booking, requiredText(attendeeId, 'Attendee id'));
+      assertOwner(booking, requiredText(attendeeId, 'Attendee id'), true);
       if (booking.status !== 'pending') {
         throw new DomainError(
           'Only unpaid bookings can be cancelled in this build.',

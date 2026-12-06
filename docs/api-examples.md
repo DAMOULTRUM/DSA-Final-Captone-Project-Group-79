@@ -1,25 +1,40 @@
-# API examples (Build 4)
+# API examples (Build 7)
 
-Every call the API supports, with `curl.exe`, in the order you would use them:
-create, publish, book, pay. Start the server first:
+Every call the API supports, with `curl.exe`, in the order you would use them.
+Set the signing secret before starting the server:
 
 ```powershell
+$env:AUTH_TOKEN_SECRET = "replace-this-with-a-long-random-secret"
 npm start          # listens on http://localhost:3000
 ```
 
-The API keeps data in memory, so events and bookings are cleared when the
-server stops. Copy the event id, tier id, and booking reference from each
-response into the variables below.
+The API persists events and bookings in SQLite. Never commit the signing
+secret. Copy the event id, tier id, and booking reference from each response
+into the variables below.
 
-Until Build 7 adds login, the caller identifies themselves with the `x-user-id`
-header. Calls that change data need it.
+## Sign up and authenticate
 
-Set the base URL and user IDs in a second PowerShell terminal:
+Set the base URL and sign up organizer and attendee accounts:
 
 ```powershell
 $API = "http://localhost:3000"
-$ORGANIZER_ID = "organizer-1"
-$ATTENDEE_ID = "attendee-1"
+$ORGANIZER = Invoke-RestMethod -Method Post -Uri "$API/api/auth/signup" `
+  -ContentType "application/json" `
+  -Body (@{ email = "organizer@example.test"; password = "organizer-password"; role = "organizer" } | ConvertTo-Json)
+$ATTENDEE = Invoke-RestMethod -Method Post -Uri "$API/api/auth/signup" `
+  -ContentType "application/json" `
+  -Body (@{ email = "attendee@example.test"; password = "attendee-password"; role = "attendee" } | ConvertTo-Json)
+$ORGANIZER_TOKEN = $ORGANIZER.token
+$ATTENDEE_TOKEN = $ATTENDEE.token
+```
+
+Log in later with the same credentials and inspect the authenticated account:
+
+```powershell
+$LOGIN = Invoke-RestMethod -Method Post -Uri "$API/api/auth/login" `
+  -ContentType "application/json" `
+  -Body (@{ email = "attendee@example.test"; password = "attendee-password" } | ConvertTo-Json)
+curl.exe -i "$API/api/auth/me" -H "Authorization: Bearer $($LOGIN.token)"
 ```
 
 Windows PowerShell can remove quotes from JSON passed directly as a `curl.exe`
@@ -30,7 +45,8 @@ data argument. This helper writes JSON to a temporary UTF-8 file, then lets
 function Invoke-TicketingApiJson {
   param(
     [string]$Uri,
-    [string]$UserId,
+    [string]$Token,
+    [string]$Method = "POST",
     [object]$Body
   )
 
@@ -43,9 +59,9 @@ function Invoke-TicketingApiJson {
   )
 
   try {
-    curl.exe -i -X POST "$Uri" `
+    curl.exe -i -X $Method "$Uri" `
       -H "Content-Type: application/json" `
-      -H "x-user-id: $UserId" `
+      -H "Authorization: Bearer $Token" `
       --data-binary "@$bodyFile"
   } finally {
     Remove-Item -LiteralPath $bodyFile -Force
@@ -64,7 +80,8 @@ Every error has the same shape:
 | Code | Status | When |
 |---|---:|---|
 | `VALIDATION`, `INVALID_JSON` | 400 | Input is missing or invalid |
-| `AUTH_REQUIRED` | 401 | No `x-user-id` header |
+| `UNAUTHENTICATED`, `INVALID_CREDENTIALS` | 401 | Missing or invalid bearer token or credentials |
+| `EMAIL_TAKEN` | 409 | Email is already registered |
 | `PAYMENT_DECLINED` | 402 | Mock payment declined; booking stays pending |
 | `FORBIDDEN` | 403 | Caller does not own the event or booking |
 | `NOT_FOUND` | 404 | Event, tier, booking, or route does not exist |
@@ -73,7 +90,7 @@ Every error has the same shape:
 ## 1. Create an event (organizer)
 
 ```powershell
-Invoke-TicketingApiJson -Uri "$API/api/events" -UserId $ORGANIZER_ID -Body @{
+Invoke-TicketingApiJson -Uri "$API/api/events" -Token $ORGANIZER_TOKEN -Body @{
   title = "Lagos Tech Meetup"
   city = "Lagos"
   venue = "Civic Center"
@@ -92,7 +109,7 @@ $EVENT_ID = "<event-id-from-response>"
 `priceCents` is a whole number of cents (or kobo).
 
 ```powershell
-Invoke-TicketingApiJson -Uri "$API/api/events/$EVENT_ID/tiers" -UserId $ORGANIZER_ID -Body @{
+Invoke-TicketingApiJson -Uri "$API/api/events/$EVENT_ID/tiers" -Token $ORGANIZER_TOKEN -Body @{
   name = "General"
   priceCents = 500000
   capacity = 100
@@ -109,7 +126,7 @@ $TIER_ID = "<tier-id-from-response>"
 
 ```powershell
 curl.exe -i -X POST "$API/api/events/$EVENT_ID/publish" `
-  -H "x-user-id: $ORGANIZER_ID"
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
 `200` with `"status":"published"`. An event with no tiers gets `409
@@ -131,7 +148,7 @@ curl.exe -i "$API/api/events?q=tech&city=lagos&maxPriceCents=600000&onlyAvailabl
 ## 5. Book tickets (attendee)
 
 ```powershell
-Invoke-TicketingApiJson -Uri "$API/api/bookings" -UserId $ATTENDEE_ID -Body @{
+Invoke-TicketingApiJson -Uri "$API/api/bookings" -Token $ATTENDEE_TOKEN -Body @{
   eventId = $EVENT_ID
   tierId = $TIER_ID
   quantity = 2
@@ -151,7 +168,7 @@ The mock gateway never receives a card number. Send `{"decline":true}` to
 simulate a declined payment; the booking stays pending and can be retried:
 
 ```powershell
-Invoke-TicketingApiJson -Uri "$API/api/bookings/$BOOKING_REFERENCE/pay" -UserId $ATTENDEE_ID -Body @{
+Invoke-TicketingApiJson -Uri "$API/api/bookings/$BOOKING_REFERENCE/pay" -Token $ATTENDEE_TOKEN -Body @{
   decline = $true
 }
 ```
@@ -161,7 +178,7 @@ Invoke-TicketingApiJson -Uri "$API/api/bookings/$BOOKING_REFERENCE/pay" -UserId 
 To simulate a successful payment, send `{"decline":false}`:
 
 ```powershell
-Invoke-TicketingApiJson -Uri "$API/api/bookings/$BOOKING_REFERENCE/pay" -UserId $ATTENDEE_ID -Body @{
+Invoke-TicketingApiJson -Uri "$API/api/bookings/$BOOKING_REFERENCE/pay" -Token $ATTENDEE_TOKEN -Body @{
   decline = $false
 }
 ```
@@ -178,11 +195,19 @@ cancel the reference from step 6 if you successfully paid it.
 
 ```powershell
 curl.exe -i -X POST "$API/api/bookings/$BOOKING_REFERENCE/cancel" `
-  -H "x-user-id: $ATTENDEE_ID"
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
 `200` with `"status":"cancelled"`. Paid bookings cannot be cancelled by this
 endpoint.
+
+## View your tickets
+
+Only the signed-in attendee's own booking records are returned:
+
+```powershell
+curl.exe -i "$API/api/bookings" -H "Authorization: Bearer $ATTENDEE_TOKEN"
+```
 
 ## Health check
 

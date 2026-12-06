@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { openDatabase } from '../src/db/connection.js';
 import { createSqliteRepository } from '../src/repositories/sqlite.js';
@@ -22,6 +23,7 @@ test('SQLite repository keeps events, tiers, and bookings after reopening', asyn
       status: 'published',
       tiers: [],
     });
+
     await firstRepository.addTier('event-1', {
       id: 'tier-1',
       eventId: 'event-1',
@@ -64,6 +66,35 @@ test('SQLite repository keeps events, tiers, and bookings after reopening', asyn
     );
   } finally {
     reopenedRepository.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('SQLite upgrades a Build 4 users table with login fields', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'event-ticketing-migration-'));
+  const databasePath = path.join(directory, 'ticketing.sqlite');
+  const legacyDatabase = new DatabaseSync(databasePath);
+  legacyDatabase.exec(
+    `CREATE TABLE users (
+       id TEXT PRIMARY KEY,
+       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+     );
+     INSERT INTO users (id) VALUES ('legacy-user');`,
+  );
+  legacyDatabase.close();
+
+  const repository = createSqliteRepository(openDatabase(databasePath));
+  try {
+    const user = await repository.createUser({
+      id: 'new-user',
+      email: 'new@example.test',
+      passwordHash: 'scrypt-hash',
+      role: 'attendee',
+    });
+    assert.equal((await repository.getUserByEmail('new@example.test')).id, user.id);
+    assert.equal((await repository.getUserById('legacy-user')).role, 'attendee');
+  } finally {
+    repository.close();
     await rm(directory, { recursive: true, force: true });
   }
 });

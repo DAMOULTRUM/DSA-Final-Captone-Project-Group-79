@@ -71,3 +71,10 @@ FK (Foreign Key) which links a record to a related record in another table are m
 - **What I asked:** Create the event browser, event details and checkout pages using accessible vanilla JavaScript, mock API functions, safe DOM construction, filtering, whole-cent price formatting, and a retryable mock payment.
 - **What came back:** Added the responsive pages, mock events/API, DOM helper, sold-out tier handling, a 10-minute countdown, and a declined-payment retry flow.
 - **What was wrong (or "nothing"):** The prompt did not set a seat-hold duration, so I chose 10 minutes and displayed that duration before checkout. The existing static-page test also expected the old placeholder heading, so I updated it for the new homepage.
+
+## Build 7
+
+### Prompt 1: Login, roles and connected app
+- **What I asked:** Add scrypt password hashes, expiring HS256 bearer tokens, signup/login/current-user routes, server-side role and ownership guards, connected browser pages, and authentication/privacy tests.
+- **What came back:** Added SQLite-backed accounts and login migration, token/password helpers, bearer-authenticated APIs, login/tickets/organizer pages, updated API examples, and Build 7 coverage. The full browser flow created and published an event, booked and paid as an attendee, then displayed the ticket.
+- **What was wrong (or "nothing"):** The first migration-test edit was nested inside another test; I moved it to a top-level test and reran all 48 tests successfully. The Build 7 doc criteria say cross-attendee reads return `FORBIDDEN`, while the implementation prompt specifically requires `NOT_FOUND` for another attendee's booking; I followed the implementation prompt. The previous mock checkout countdown also had no matching server-side expiry in this build, so I removed the misleading countdown pending Build 8 expiry support.

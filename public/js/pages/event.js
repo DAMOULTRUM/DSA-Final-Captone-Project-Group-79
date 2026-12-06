@@ -10,7 +10,6 @@ const checkoutPanel = document.getElementById('checkout-panel');
 
 let eventDetails;
 let currentBooking;
-let countdownTimer;
 
 function setPageError(message) {
   pageStatus.textContent = message;
@@ -118,11 +117,6 @@ function renderTiers() {
 }
 
 function renderCheckout(booking) {
-  if (countdownTimer) {
-    window.clearInterval(countdownTimer);
-  }
-
-  const countdown = el('strong', { className: 'countdown', 'aria-live': 'polite' });
   const paymentStatus = el('p', { className: 'checkout-status', role: 'status', 'aria-live': 'polite' });
   const paymentError = el('p', { className: 'error-message', role: 'alert', hidden: true });
   const paymentForm = el('form', { className: 'payment-form' });
@@ -153,9 +147,6 @@ function renderCheckout(booking) {
       paymentForm.hidden = true;
       paymentStatus.className = 'checkout-status checkout-status--success';
       paymentStatus.textContent = 'Payment confirmed. Your tickets are booked!';
-      if (countdownTimer) {
-        window.clearInterval(countdownTimer);
-      }
       renderTiers();
     } catch (error) {
       paymentError.textContent = error.message || 'Payment could not be completed. Try again.';
@@ -169,10 +160,7 @@ function renderCheckout(booking) {
     el('div', { className: 'checkout-panel__heading' }, [
       el('p', { className: 'eyebrow eyebrow--dark' }, 'Almost there'),
       el('h2', { id: 'checkout-heading' }, 'Your checkout'),
-      el('p', { className: 'checkout-panel__hold' }, [
-        'Seats held for ',
-        countdown,
-      ]),
+      el('p', { className: 'checkout-panel__hold' }, 'Complete payment to confirm your booking.'),
     ]),
     el('div', { className: 'checkout-summary' }, [
       el('div', { className: 'checkout-summary__row' }, [
@@ -188,31 +176,6 @@ function renderCheckout(booking) {
     paymentForm,
   );
 
-  const deadline = Date.parse(booking.expiresAt);
-  let expired = false;
-  const updateCountdown = () => {
-    const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-    const minutes = String(Math.floor(remaining / 60)).padStart(2, '0');
-    const seconds = String(remaining % 60).padStart(2, '0');
-    countdown.textContent = `${minutes}:${seconds}`;
-
-    if (remaining === 0 && !expired) {
-      expired = true;
-      window.clearInterval(countdownTimer);
-      currentBooking.status = 'expired';
-      payButton.disabled = true;
-      paymentStatus.textContent = 'Your hold expired. Choose tickets again to restart checkout.';
-      void getEvent(eventDetails.id).then((updatedEvent) => {
-        eventDetails = updatedEvent;
-        renderEventHero();
-        renderTiers();
-      }).catch(() => {
-        paymentStatus.textContent = 'Your hold expired. Return to the event list to try again.';
-      });
-    }
-  };
-  updateCountdown();
-  countdownTimer = window.setInterval(updateCountdown, 1000);
 }
 
 async function loadEvent() {

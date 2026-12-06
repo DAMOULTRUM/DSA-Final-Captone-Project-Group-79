@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="View and manage your OpenStage bookings.">
+    <title>My tickets | OpenStage</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/pages/tickets.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="index.html"><span class="brand__mark" aria-hidden="true">O</span><span>openstage</span></a>
+      <a class="header-link" href="index.html">Browse events</a>
+    </header>
+    <main class="account-page">
+      <p class="eyebrow eyebrow--dark">Your plans</p>
+      <h1 class="account-title">My tickets.</h1>
+      <p class="page-status" id="tickets-status" role="status" aria-live="polite">Loading your tickets…</p>
+      <p class="error-message" id="tickets-error" role="alert" hidden></p>
+      <div class="booking-list" id="booking-list"></div>
+      <p class="empty-state" id="tickets-empty" hidden>You have no bookings yet. <a href="index.html">Explore events</a>.</p>
+    </main>
+    <footer class="site-footer">
+      <a class="brand brand--footer" href="index.html"><span class="brand__mark" aria-hidden="true">O</span><span>openstage</span></a>
+      <p>Good nights make good stories.</p>
+      <span class="site-footer__year">Your tickets, all in one place</span>
+    </footer>
+  </body>
+</html>

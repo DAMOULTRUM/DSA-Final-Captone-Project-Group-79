@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Sign in or create an OpenStage account.">
+    <title>Log in | OpenStage</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/pages/login.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="index.html"><span class="brand__mark" aria-hidden="true">O</span><span>openstage</span></a>
+      <a class="header-link" href="index.html">Browse events</a>
+    </header>
+    <main class="account-page">
+      <p class="page-status" id="account-status" role="status" aria-live="polite" hidden></p>
+      <div class="account-grid">
+        <section class="account-panel" aria-labelledby="login-heading">
+          <p class="eyebrow eyebrow--dark">Welcome back</p>
+          <h1 id="login-heading">Log in.</h1>
+          <form id="login-form" class="account-form">
+            <label>Email<input name="email" type="email" autocomplete="email" required></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+            <button class="button button--primary" type="submit">Log in</button>
+            <p class="error-message" role="alert" hidden></p>
+          </form>
+        </section>
+        <section class="account-panel" aria-labelledby="signup-heading">
+          <p class="eyebrow eyebrow--dark">New to OpenStage?</p>
+          <h2 id="signup-heading">Create an account.</h2>
+          <form id="signup-form" class="account-form">
+            <label>Email<input name="email" type="email" autocomplete="email" required></label>
+            <label>Password (at least 8 characters)<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+            <label>Account type
+              <select name="role" required>
+                <option value="attendee">Attendee</option>
+                <option value="organizer">Organizer</option>
+                <option value="staff">Staff</option>
+              </select>
+            </label>
+            <button class="button button--primary" type="submit">Sign up</button>
+            <p class="error-message" role="alert" hidden></p>
+          </form>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <a class="brand brand--footer" href="index.html"><span class="brand__mark" aria-hidden="true">O</span><span>openstage</span></a>
+      <p>Good nights make good stories.</p>
+      <span class="site-footer__year">Your next story starts here</span>
+    </footer>
+  </body>
+</html>
