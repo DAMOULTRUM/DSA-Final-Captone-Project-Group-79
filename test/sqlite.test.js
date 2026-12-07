@@ -98,3 +98,74 @@ test('SQLite upgrades a Build 4 users table with login fields', async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('SQLite migrates existing bookings for refunds and expiry without losing rows', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'event-ticketing-build8-migration-'));
+  const databasePath = path.join(directory, 'ticketing.sqlite');
+  const legacyDatabase = new DatabaseSync(databasePath);
+  legacyDatabase.exec(
+    `CREATE TABLE users (
+       id TEXT PRIMARY KEY,
+       role TEXT NOT NULL DEFAULT 'attendee'
+     );
+     CREATE TABLE events (
+       id TEXT PRIMARY KEY,
+       organizer_id TEXT NOT NULL,
+       title TEXT NOT NULL,
+       city TEXT NOT NULL,
+       venue TEXT NOT NULL,
+       date TEXT NOT NULL,
+       status TEXT NOT NULL
+     );
+     CREATE TABLE ticket_tiers (
+       id TEXT PRIMARY KEY,
+       event_id TEXT NOT NULL,
+       name TEXT NOT NULL,
+       price_cents INTEGER NOT NULL,
+       capacity INTEGER NOT NULL,
+       available INTEGER NOT NULL,
+       sold INTEGER NOT NULL
+     );
+     CREATE TABLE bookings (
+       id TEXT PRIMARY KEY,
+       reference TEXT NOT NULL UNIQUE,
+       attendee_id TEXT NOT NULL,
+       event_id TEXT NOT NULL,
+       tier_id TEXT NOT NULL,
+       quantity INTEGER NOT NULL,
+       amount_cents INTEGER NOT NULL,
+       status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'cancelled', 'refunded', 'checked_in'))
+     );
+     INSERT INTO users (id, role) VALUES ('organizer', 'organizer'), ('attendee', 'attendee');
+     INSERT INTO events (id, organizer_id, title, city, venue, date, status)
+       VALUES ('event', 'organizer', 'Event', 'Lagos', 'Hall', '2027-06-15', 'published');
+     INSERT INTO ticket_tiers (id, event_id, name, price_cents, capacity, available, sold)
+       VALUES ('tier', 'event', 'General', 500, 2, 1, 1);
+     INSERT INTO bookings
+       (id, reference, attendee_id, event_id, tier_id, quantity, amount_cents, status)
+       VALUES ('booking', 'ABCD-2345', 'attendee', 'event', 'tier', 1, 500, 'paid');`,
+  );
+  legacyDatabase.close();
+
+  const repository = createSqliteRepository(openDatabase(databasePath));
+  try {
+    const booking = await repository.getBookingByReference('ABCD-2345');
+    assert.equal(booking.status, 'paid');
+    assert.equal(typeof booking.createdAt, 'string');
+    assert.equal(booking.cancelReason, null);
+    assert.equal(
+      (await repository.compareAndSetBookingStatus('ABCD-2345', 'paid', 'refunding')).status,
+      'refunding',
+    );
+    const refunded = await repository.transitionBookingAndRelease(
+      'ABCD-2345',
+      'refunding',
+      'refunded',
+    );
+    assert.equal(refunded.status, 'refunded');
+    assert.equal((await repository.getTier('event', 'tier')).available, 2);
+  } finally {
+    repository.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

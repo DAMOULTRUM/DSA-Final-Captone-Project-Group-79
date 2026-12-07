@@ -582,6 +582,10 @@ p {
   line-height: 1.5;
 }
 
+.tier-card__success {
+  color: #24633d;
+}
+
 .site-footer {
   max-width: none;
   min-height: 105px;
@@ -708,6 +712,31 @@ p {
 .booking-card .button {
   grid-column: 1 / -1;
   justify-self: start;
+}
+
+.waitlist-section {
+  margin-bottom: 36px;
+}
+
+.waitlist-section h2 {
+  margin-bottom: 18px;
+}
+
+.cancel-review {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: start;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #f7f8f4;
+}
+
+.cancel-review p {
+  margin: 0;
+  font-weight: 700;
 }
 
 .event-page {

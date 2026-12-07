@@ -67,7 +67,7 @@ async function createPublishedEvent(baseUrl) {
       title: 'Lagos Tech Meetup',
       city: 'Lagos',
       venue: 'Civic Centre',
-      date: '2026-12-05',
+      date: '2027-06-15',
     },
   });
   const event = created.data.event;
@@ -172,6 +172,9 @@ test('declined payment leaves booking pending; owner can retry once', async () =
       chargeCount += 1;
       return decline ? { status: 'declined' } : { status: 'succeeded' };
     },
+    async refund({ amountCents }) {
+      return { status: 'succeeded', amountCents };
+    },
   };
   await withServer(async (baseUrl) => {
     const { event, tier } = await createPublishedEvent(baseUrl);
@@ -219,8 +222,9 @@ test('declined payment leaves booking pending; owner can retry once', async () =
       method: 'POST',
       userId: 'attendee-1',
     });
-    assert.equal(paidCancel.response.status, 409);
-    assert.equal(paidCancel.data.error.code, 'INVALID_TRANSITION');
+    assert.equal(paidCancel.response.status, 200);
+    assert.equal(paidCancel.data.booking.status, 'refunded');
+    assert.equal(paidCancel.data.booking.refundAmountCents, 5000);
   }, { paymentGateway });
 });
 

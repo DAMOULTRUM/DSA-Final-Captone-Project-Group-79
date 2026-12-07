@@ -7,7 +7,11 @@ import { DomainError } from '../domain/errors.js';
 import { createSqliteRepository } from '../repositories/sqlite.js';
 import { createEventService } from '../services/eventService.js';
 import { createBookingService } from '../services/bookingService.js';
+import { createSeatService } from '../services/seatService.js';
+import { createWaitlistService } from '../services/waitlistService.js';
 import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
+import { systemClock } from '../lib/clock.js';
+import { createMaintenanceJob, DEFAULT_BOOKING_HOLD_MS, scheduleMaintenance } from '../jobs/maintenance.js';
 import { createAuthService } from '../services/authService.js';
 import { requireRole, requireUser } from './guards.js';
 import { registerAuthRoutes } from '../routes/auth.js';
@@ -40,6 +44,12 @@ const ERROR_STATUSES = new Map([
   ['CONFLICT', 409],
   ['SOLD_OUT', 409],
   ['PAYMENT_DECLINED', 402],
+  ['REFUND_FAILED', 502],
+  ['EVENT_STARTED', 409],
+  ['NOT_SOLD_OUT', 409],
+  ['ALREADY_ON_WAITLIST', 409],
+  ['OFFER_EXPIRED', 409],
+  ['BOOKING_EXPIRED', 409],
 ]);
 
 function sendJson(response, statusCode, value) {
@@ -165,6 +175,10 @@ export function createApp({
   paymentGateway = createMockPaymentGateway(),
   tokenSecret = process.env.AUTH_TOKEN_SECRET,
   tokenExpiresInSeconds,
+  clock = systemClock,
+  bookingHoldMs = DEFAULT_BOOKING_HOLD_MS,
+  offerDurationMs,
+  maintenanceIntervalMs,
 } = {}) {
   if (typeof tokenSecret !== 'string' || tokenSecret.length === 0) {
     throw new Error('AUTH_TOKEN_SECRET must be set before creating the application.');
@@ -172,7 +186,27 @@ export function createApp({
   const ownsRepository = repository === undefined;
   const activeRepository = repository ?? createSqliteRepository();
   const eventService = createEventService(activeRepository);
-  const bookingService = createBookingService(activeRepository, paymentGateway);
+  let waitlistService;
+  const seatService = createSeatService(activeRepository, {
+    onSeatsReleased: async (eventId, tierId) => waitlistService.offerNext(eventId, tierId),
+  });
+  waitlistService = createWaitlistService(activeRepository, {
+    clock,
+    seatService,
+    offerDurationMs,
+  });
+  const bookingService = createBookingService(activeRepository, paymentGateway, {
+    clock,
+    seatService,
+  });
+  const runMaintenance = createMaintenanceJob({
+    repository: activeRepository,
+    seatService,
+    waitlistService,
+    clock,
+    bookingHoldMs,
+  });
+  const maintenanceTimer = scheduleMaintenance(runMaintenance, maintenanceIntervalMs);
   const authService = createAuthService(activeRepository, {
     secret: tokenSecret,
     expiresInSeconds: tokenExpiresInSeconds,
@@ -278,6 +312,29 @@ export function createApp({
     sendResult(response, 200, { booking });
   });
 
+  router.get('/api/bookings/:reference/refund-preview', async (request, response, params) => {
+    const user = await requireAttendee(request);
+    const preview = await bookingService.previewRefund(params.reference, user.id);
+    sendResult(response, 200, preview);
+  });
+
+  router.post('/api/waitlist', async (request, response) => {
+    const user = await requireAttendee(request);
+    const entry = await waitlistService.join(request.body, user.id);
+    sendResult(response, 201, { entry });
+  });
+
+  router.get('/api/waitlist/offers', async (request, response) => {
+    const user = await requireAttendee(request);
+    sendResult(response, 200, await waitlistService.listOffers(user.id));
+  });
+
+  router.post('/api/waitlist/:id/accept', async (request, response, params) => {
+    const user = await requireAttendee(request);
+    const booking = await waitlistService.accept(params.id, user.id);
+    sendResult(response, 200, { booking });
+  });
+
   const server = createServer((request, response) => {
     void (async () => {
       try {
@@ -316,5 +373,6 @@ export function createApp({
   if (ownsRepository) {
     server.on('close', () => activeRepository.close());
   }
+  server.on('close', () => clearInterval(maintenanceTimer));
   return server;
 }

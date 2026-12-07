@@ -1,4 +1,4 @@
-# API examples (Build 7)
+# API examples (Build 8)
 
 Every call the API supports, with `curl.exe`, in the order you would use them.
 Set the signing secret before starting the server:
@@ -83,6 +83,10 @@ Every error has the same shape:
 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` | 401 | Missing or invalid bearer token or credentials |
 | `EMAIL_TAKEN` | 409 | Email is already registered |
 | `PAYMENT_DECLINED` | 402 | Mock payment declined; booking stays pending |
+| `BOOKING_EXPIRED` | 409 | The unpaid booking hold has expired |
+| `EVENT_STARTED` | 409 | A booking cannot be cancelled after its event starts |
+| `NOT_SOLD_OUT`, `ALREADY_ON_WAITLIST`, `OFFER_EXPIRED` | 409 | Waitlist action is invalid for the current state |
+| `REFUND_FAILED` | 502 | The mock gateway could not complete a refund |
 | `FORBIDDEN` | 403 | Caller does not own the event or booking |
 | `NOT_FOUND` | 404 | Event, tier, booking, or route does not exist |
 | `SOLD_OUT`, `INVALID_STATE`, `INVALID_TRANSITION` | 409 | Request conflicts with available inventory or booking state |
@@ -94,7 +98,7 @@ Invoke-TicketingApiJson -Uri "$API/api/events" -Token $ORGANIZER_TOKEN -Body @{
   title = "Lagos Tech Meetup"
   city = "Lagos"
   venue = "Civic Center"
-  date = "2026-12-05T17:00:00"
+  date = "2027-06-15T17:00:00Z"
 }
 ```
 
@@ -187,19 +191,56 @@ Invoke-TicketingApiJson -Uri "$API/api/bookings/$BOOKING_REFERENCE/pay" -Token $
 pay it. Paying again is rejected with `409 INVALID_TRANSITION` and does not
 charge a second time.
 
-## 7. Cancel an unpaid booking (the attendee who made it)
+## 7. Preview and confirm a cancellation (the attendee who made it)
 
-Create another booking using step 5, then replace `$BOOKING_REFERENCE` with
-that second booking's reference before running the cancellation command. Do not
-cancel the reference from step 6 if you successfully paid it.
+The preview returns the policy refund in whole cents. It returns zero for an
+unpaid booking. Confirm only after showing the amount to the attendee:
 
 ```powershell
+curl.exe -i "$API/api/bookings/$BOOKING_REFERENCE/refund-preview" `
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
+
 curl.exe -i -X POST "$API/api/bookings/$BOOKING_REFERENCE/cancel" `
   -H "Authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
-`200` with `"status":"cancelled"`. Paid bookings cannot be cancelled by this
-endpoint.
+An unpaid booking becomes `cancelled`. A paid booking is refunded according
+to the event start time and becomes `refunded`; its seats are released once.
+The cancellation endpoint rejects repeat cancellations.
+
+Unpaid bookings expire after 10 minutes. A payment attempt after expiry
+returns `409 BOOKING_EXPIRED`.
+
+## 8. Join the waitlist and accept an offer
+
+Joining is available only when the tier is sold out:
+
+```powershell
+Invoke-TicketingApiJson -Uri "$API/api/waitlist" -Token $ATTENDEE_TOKEN -Body @{
+  eventId = $EVENT_ID
+  tierId = $TIER_ID
+  quantity = 1
+}
+```
+
+`409 NOT_SOLD_OUT` means seats are still available; a repeated active entry
+returns `409 ALREADY_ON_WAITLIST`. After a seat is freed, check for an offer:
+
+```powershell
+curl.exe -i "$API/api/waitlist/offers" `
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+Offers reserve the seats for 10 minutes. Accept an offer using its `id`:
+
+```powershell
+curl.exe -i -X POST "$API/api/waitlist/<offer-id>/accept" `
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+Acceptance creates a pending booking; complete its mock payment from My
+tickets. An expired offer returns `409 OFFER_EXPIRED` and passes the seats to
+the next attendee.
 
 ## View your tickets
 

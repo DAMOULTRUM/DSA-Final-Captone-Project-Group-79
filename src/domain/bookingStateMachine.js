@@ -3,6 +3,7 @@ import { DomainError } from './errors.js';
 export const BOOKING_STATES = Object.freeze([
   'pending',
   'paid',
+  'refunding',
   'cancelled',
   'refunded',
   'checked_in',
@@ -10,7 +11,8 @@ export const BOOKING_STATES = Object.freeze([
 
 const transitions = Object.freeze({
   pending: Object.freeze(['paid', 'cancelled']),
-  paid: Object.freeze(['checked_in', 'refunded', 'cancelled']),
+  paid: Object.freeze(['checked_in', 'refunding', 'cancelled']),
+  refunding: Object.freeze(['refunded', 'paid']),
   cancelled: Object.freeze([]),
   refunded: Object.freeze([]),
   checked_in: Object.freeze([]),

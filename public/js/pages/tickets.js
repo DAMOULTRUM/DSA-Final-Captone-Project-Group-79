@@ -1,4 +1,12 @@
-import { cancelBooking, getCurrentUser, listMyBookings } from '../api.js';
+import {
+  acceptWaitlistOffer,
+  cancelBooking,
+  getCurrentUser,
+  getRefundPreview,
+  listMyBookings,
+  listWaitlistOffers,
+  pay,
+} from '../api.js';
 import { clearSession } from '../session.js';
 import { el, formatPrice } from '../ui.js';
 
@@ -6,6 +14,147 @@ const status = document.getElementById('tickets-status');
 const errorMessage = document.getElementById('tickets-error');
 const list = document.getElementById('booking-list');
 const empty = document.getElementById('tickets-empty');
+const offersList = document.getElementById('waitlist-offers');
+const offersEmpty = document.getElementById('waitlist-empty');
+let countdownTimer;
+let refreshAfterExpiry = false;
+
+function showError(error) {
+  errorMessage.textContent = error.message || 'This action could not be completed.';
+  errorMessage.hidden = false;
+}
+
+function renderBooking(booking) {
+  const card = el('article', { className: 'booking-card' }, [
+    el('div', {}, [
+      el('p', { className: 'eyebrow eyebrow--dark' }, `${booking.quantity} ticket${booking.quantity === 1 ? '' : 's'}`),
+      el('h2', {}, `Booking ${booking.reference}`),
+      el('p', { className: 'muted' }, `Event: ${booking.eventId}`),
+      el('p', { className: 'muted' }, `Status: ${booking.status}`),
+    ]),
+    el('strong', {}, formatPrice(booking.amountCents)),
+  ]);
+
+  if (booking.status === 'pending') {
+    const payButton = el('button', { className: 'button button--primary', type: 'button' }, 'Complete mock payment');
+    payButton.addEventListener('click', async () => {
+      payButton.disabled = true;
+      errorMessage.hidden = true;
+      try {
+        await pay(booking.reference);
+        await loadTickets();
+      } catch (error) {
+        showError(error);
+        payButton.disabled = false;
+      }
+    });
+    card.append(payButton);
+  }
+
+  if (booking.status === 'pending' || booking.status === 'paid') {
+    const cancelButton = el('button', { className: 'button button--light', type: 'button' }, 'Review cancellation');
+    cancelButton.addEventListener('click', async () => {
+      cancelButton.disabled = true;
+      errorMessage.hidden = true;
+      try {
+        const preview = await getRefundPreview(booking.reference);
+        const review = el('div', { className: 'cancel-review', role: 'group', 'aria-label': 'Cancellation confirmation' }, [
+          el('p', {}, `Refund before cancellation: ${formatPrice(preview.amountCents)}`),
+          el('button', { className: 'button button--primary', type: 'button' }, 'Confirm cancellation'),
+          el('button', { className: 'button button--light', type: 'button' }, 'Keep booking'),
+        ]);
+        const [confirmButton, keepButton] = review.querySelectorAll('button');
+        confirmButton.addEventListener('click', async () => {
+          confirmButton.disabled = true;
+          keepButton.disabled = true;
+          try {
+            await cancelBooking(booking.reference);
+            await loadTickets();
+          } catch (error) {
+            showError(error);
+            confirmButton.disabled = false;
+            keepButton.disabled = false;
+          }
+        });
+        keepButton.addEventListener('click', () => {
+          review.remove();
+          cancelButton.disabled = false;
+        });
+        card.append(review);
+      } catch (error) {
+        showError(error);
+        cancelButton.disabled = false;
+      }
+    });
+    card.append(cancelButton);
+  }
+
+  return card;
+}
+
+function renderOffers(offers) {
+  offersList.replaceChildren(...offers.map((offer) => {
+    const countdown = el('p', { className: 'muted', role: 'timer', 'aria-live': 'polite' });
+    const acceptButton = el('button', { className: 'button button--primary', type: 'button' }, 'Accept offer');
+    const card = el('article', { className: 'booking-card waitlist-offer', 'data-expires-at': offer.offerExpiresAt }, [
+      el('div', {}, [
+        el('p', { className: 'eyebrow eyebrow--dark' }, `${offer.quantity} ticket${offer.quantity === 1 ? '' : 's'} offered`),
+        el('h2', {}, offer.eventTitle),
+        el('p', { className: 'muted' }, offer.tierName),
+        countdown,
+      ]),
+      acceptButton,
+    ]);
+
+    acceptButton.addEventListener('click', async () => {
+      acceptButton.disabled = true;
+      errorMessage.hidden = true;
+      try {
+        await acceptWaitlistOffer(offer.id);
+        await loadTickets();
+      } catch (error) {
+        showError(error);
+        acceptButton.disabled = false;
+        if (error.code === 'OFFER_EXPIRED') {
+          await loadTickets();
+        }
+      }
+    });
+    return card;
+  }));
+  offersEmpty.hidden = offers.length !== 0;
+
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+  }
+  const updateCountdowns = () => {
+    const now = Date.now();
+    for (const card of offersList.querySelectorAll('[data-expires-at]')) {
+      const timeLeft = Date.parse(card.dataset.expiresAt) - now;
+      const output = card.querySelector('[role="timer"]');
+      const acceptButton = card.querySelector('button');
+      if (timeLeft <= 0) {
+        output.textContent = 'Offer expired. Checking for the next offer…';
+        acceptButton.disabled = true;
+        if (!refreshAfterExpiry) {
+          refreshAfterExpiry = true;
+          setTimeout(() => {
+            refreshAfterExpiry = false;
+            void loadTickets();
+          }, 0);
+        }
+      } else {
+        const minutes = Math.floor(timeLeft / 60000);
+        const seconds = Math.floor((timeLeft % 60000) / 1000);
+        output.textContent = `Offer expires in ${minutes}:${String(seconds).padStart(2, '0')}`;
+      }
+    }
+  };
+  updateCountdowns();
+  if (offers.length > 0) {
+    countdownTimer = setInterval(updateCountdowns, 1000);
+  }
+}
 
 async function loadTickets() {
   status.hidden = false;
@@ -16,35 +165,9 @@ async function loadTickets() {
     if (user.role !== 'attendee') {
       throw new Error('Only attendee accounts can view bookings.');
     }
-    const bookings = await listMyBookings();
-    list.replaceChildren(...bookings.map((booking) => {
-      const card = el('article', { className: 'booking-card' }, [
-        el('div', {}, [
-          el('p', { className: 'eyebrow eyebrow--dark' }, `${booking.quantity} ticket${booking.quantity === 1 ? '' : 's'}`),
-          el('h2', {}, `Booking ${booking.reference}`),
-          el('p', { className: 'muted' }, `Event: ${booking.eventId}`),
-          el('p', { className: 'muted' }, `Status: ${booking.status}`),
-        ]),
-        el('strong', {}, formatPrice(booking.amountCents)),
-      ]);
-      if (booking.status === 'pending') {
-        const cancel = el('button', { className: 'button button--light', type: 'button' }, 'Cancel booking');
-        cancel.addEventListener('click', async () => {
-          cancel.disabled = true;
-          errorMessage.hidden = true;
-          try {
-            await cancelBooking(booking.reference);
-            await loadTickets();
-          } catch (error) {
-            errorMessage.textContent = error.message || 'This booking could not be cancelled.';
-            errorMessage.hidden = false;
-            cancel.disabled = false;
-          }
-        });
-        card.append(cancel);
-      }
-      return card;
-    }));
+    const [bookings, offers] = await Promise.all([listMyBookings(), listWaitlistOffers()]);
+    list.replaceChildren(...bookings.map(renderBooking));
+    renderOffers(offers);
     empty.hidden = bookings.length !== 0;
     status.hidden = true;
   } catch (error) {
@@ -54,8 +177,7 @@ async function loadTickets() {
       return;
     }
     status.hidden = true;
-    errorMessage.textContent = error.message || 'Your bookings could not be loaded.';
-    errorMessage.hidden = false;
+    showError(error);
   }
 }
 

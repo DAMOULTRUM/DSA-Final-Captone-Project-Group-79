@@ -78,3 +78,10 @@ FK (Foreign Key) which links a record to a related record in another table are m
 - **What I asked:** Add scrypt password hashes, expiring HS256 bearer tokens, signup/login/current-user routes, server-side role and ownership guards, connected browser pages, and authentication/privacy tests.
 - **What came back:** Added SQLite-backed accounts and login migration, token/password helpers, bearer-authenticated APIs, login/tickets/organizer pages, updated API examples, and Build 7 coverage. The full browser flow created and published an event, booked and paid as an attendee, then displayed the ticket.
 - **What was wrong (or "nothing"):** The first migration-test edit was nested inside another test; I moved it to a top-level test and reran all 48 tests successfully. The Build 7 doc criteria say cross-attendee reads return `FORBIDDEN`, while the implementation prompt specifically requires `NOT_FOUND` for another attendee's booking; I followed the implementation prompt. The previous mock checkout countdown also had no matching server-side expiry in this build, so I removed the misleading countdown pending Build 8 expiry support.
+
+## Build 8
+
+### Prompt 1: Refunds, waitlist and expiry (docs/build-8.md)
+- **What I asked:** Add the time-based refund policy, paid-booking cancellation, sold-out waitlists with timed offers, expiring unpaid holds, browser flows, and focused tests.
+- **What came back:** Added the refund/clock modules, atomic seat release and status transitions, SQLite waitlist persistence and migration, maintenance job, API routes, and attendee UI for cancellation previews and offers.
+- **What was wrong (or "nothing"):** The prompt did not specify hold or offer durations; I confirmed 10 minutes for each. The expired-hold path also needed to distinguish a system-expired booking from a user-cancelled booking so later payment attempts return `BOOKING_EXPIRED`. All 54 automated tests pass. The instructor-provided debugging exercise was not available yet.

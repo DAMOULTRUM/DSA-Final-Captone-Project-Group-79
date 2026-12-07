@@ -15,12 +15,21 @@ const allowedTransitions = [
   ['pending', 'paid'],
   ['pending', 'cancelled'],
   ['paid', 'checked_in'],
-  ['paid', 'refunded'],
+  ['paid', 'refunding'],
   ['paid', 'cancelled'],
+  ['refunding', 'refunded'],
+  ['refunding', 'paid'],
 ];
 
 test('booking state machine accepts every allowed transition', () => {
-  assert.deepEqual(BOOKING_STATES, ['pending', 'paid', 'cancelled', 'refunded', 'checked_in']);
+  assert.deepEqual(BOOKING_STATES, [
+    'pending',
+    'paid',
+    'refunding',
+    'cancelled',
+    'refunded',
+    'checked_in',
+  ]);
 
   for (const [from, to] of allowedTransitions) {
     assert.equal(canTransition(from, to), true, `${from} -> ${to}`);

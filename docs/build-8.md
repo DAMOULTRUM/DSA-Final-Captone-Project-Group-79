@@ -6,6 +6,8 @@
 
 **You practise:** unit and integration tests, boundary cases, a controllable clock, scheduled jobs, debugging method.
 
+Unpaid booking holds and waitlist offers each last 10 minutes.
+
 **Done when**
 - Tests cover every refund boundary, cancelling twice, waitlist order, an offer expiring and passing to the next person, and an unpaid hold expiring.
 - The website shows the refund amount before you confirm a cancel, offers "Join waitlist" on sold-out tiers, and shows offers with a countdown.

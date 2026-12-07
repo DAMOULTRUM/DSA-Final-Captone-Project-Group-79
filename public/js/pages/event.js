@@ -1,4 +1,4 @@
-import { createBooking, getEvent, pay } from '../api.js';
+import { createBooking, getEvent, joinWaitlist, pay } from '../api.js';
 import { el, formatEventDate, formatPrice } from '../ui.js';
 
 const eventId = new URLSearchParams(window.location.search).get('id');
@@ -61,11 +61,11 @@ function renderTiers() {
       name: 'quantity',
       type: 'number',
       min: 1,
-      max: Math.min(10, tier.available),
+      max: soldOut ? 10 : Math.min(10, tier.available),
       step: 1,
       value: 1,
       required: true,
-      disabled: soldOut || checkoutInProgress,
+      disabled: checkoutInProgress,
       'aria-label': `Quantity for ${tier.name}`,
     });
     form.append(
@@ -74,8 +74,8 @@ function renderTiers() {
       el('button', {
         className: 'button button--primary',
         type: 'submit',
-        disabled: soldOut || checkoutInProgress,
-      }, soldOut ? 'Sold out' : checkoutInProgress ? 'Checkout in progress' : 'Continue'),
+        disabled: checkoutInProgress,
+      }, soldOut ? 'Join waitlist' : checkoutInProgress ? 'Checkout in progress' : 'Continue'),
       el('p', { className: 'tier-card__error', role: 'alert', hidden: true }),
     );
 
@@ -83,7 +83,7 @@ function renderTiers() {
       submitEvent.preventDefault();
       const error = form.querySelector('[role="alert"]');
       const requestedQuantity = Number(quantity.value);
-      const maxQuantity = Math.min(10, tier.available);
+      const maxQuantity = soldOut ? 10 : Math.min(10, tier.available);
       if (!Number.isSafeInteger(requestedQuantity) || requestedQuantity < 1 || requestedQuantity > maxQuantity) {
         error.textContent = `Choose between 1 and ${maxQuantity} tickets.`;
         error.hidden = false;
@@ -94,6 +94,18 @@ function renderTiers() {
       const button = form.querySelector('button');
       button.disabled = true;
       try {
+        if (soldOut) {
+          await joinWaitlist({
+            eventId: eventDetails.id,
+            tierId: tier.id,
+            quantity: requestedQuantity,
+          });
+          error.textContent = 'You have joined the waitlist. We will show any offer under My tickets.';
+          error.className = 'tier-card__error tier-card__success';
+          error.hidden = false;
+          button.textContent = 'Joined waitlist';
+          return;
+        }
         const result = await createBooking({
           eventId: eventDetails.id,
           tierId: tier.id,

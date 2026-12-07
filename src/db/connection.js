@@ -32,5 +32,65 @@ export function openDatabase(databasePath = DEFAULT_DATABASE_PATH) {
   if (!userColumns.has('role')) {
     database.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'attendee'");
   }
+
+  const bookingColumns = new Set(
+    database.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name),
+  );
+  const bookingDefinition = database.prepare(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'bookings'",
+  ).get().sql;
+
+  if (!bookingDefinition.includes("'refunding'")) {
+    const createdAt = bookingColumns.has('created_at')
+      ? "COALESCE(created_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+      : "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+    database.exec('PRAGMA foreign_keys = OFF');
+    try {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        database.exec(`
+          CREATE TABLE bookings_build8 (
+            id TEXT PRIMARY KEY,
+            reference TEXT NOT NULL UNIQUE,
+            attendee_id TEXT NOT NULL,
+            event_id TEXT NOT NULL,
+            tier_id TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK (quantity > 0),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+            status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'refunding', 'cancelled', 'refunded', 'checked_in')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            cancel_reason TEXT CHECK (cancel_reason IS NULL OR cancel_reason IN ('user', 'expired')),
+            FOREIGN KEY (attendee_id) REFERENCES users(id),
+            FOREIGN KEY (event_id) REFERENCES events(id),
+            FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id)
+          );
+          INSERT INTO bookings_build8
+            (id, reference, attendee_id, event_id, tier_id, quantity, amount_cents, status, created_at, cancel_reason)
+          SELECT id, reference, attendee_id, event_id, tier_id, quantity, amount_cents, status, ${createdAt}, NULL
+          FROM bookings;
+          DROP TABLE bookings;
+          ALTER TABLE bookings_build8 RENAME TO bookings;
+        `);
+        database.exec('COMMIT');
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
+    } finally {
+      database.exec('PRAGMA foreign_keys = ON');
+    }
+  } else if (!bookingColumns.has('created_at')) {
+    database.exec("ALTER TABLE bookings ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
+    database.exec(
+      "UPDATE bookings SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE created_at = ''",
+    );
+  }
+  const refreshedBookingColumns = new Set(
+    database.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name),
+  );
+  if (!refreshedBookingColumns.has('cancel_reason')) {
+    database.exec('ALTER TABLE bookings ADD COLUMN cancel_reason TEXT');
+  }
+
   return database;
 }
