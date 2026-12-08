@@ -10,5 +10,8 @@
     "start": "node src/server.js",
     "seed": "node scripts/seed.js",
     "oversell": "node scripts/oversell-demo.js"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4"
   }
 }

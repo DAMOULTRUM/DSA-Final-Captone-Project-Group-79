@@ -38,6 +38,7 @@ async function withServer(run, {
   const server = createApp({
     repository,
     tokenSecret: SECRET,
+    ticketTokenSecret: 'build-8-ticket-test-secret',
     clock,
     paymentGateway,
     maintenanceIntervalMs: 60 * 60 * 1000,

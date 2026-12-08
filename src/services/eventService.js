@@ -88,19 +88,63 @@ export function createEventService(repository) {
       });
     },
 
+    async updateEvent(eventId, input, organizerId) {
+      validateInput(input, 'Event');
+      const event = await repository.getEvent(eventId);
+      if (!event) {
+        throw new DomainError(`Event "${eventId}" was not found.`, 'NOT_FOUND');
+      }
+      assertOrganizer(event, organizerId);
+
+      const changes = {};
+      if (Object.hasOwn(input, 'title')) {
+        changes.title = requiredText(input.title, 'Event title');
+      }
+      if (Object.hasOwn(input, 'city')) {
+        changes.city = requiredText(input.city, 'Event city');
+      }
+      if (Object.hasOwn(input, 'venue')) {
+        changes.venue = requiredText(input.venue, 'Event venue');
+      }
+      if (Object.hasOwn(input, 'date')) {
+        if (!isIsoDate(input.date)) {
+          invalid('Event date must be a valid ISO date or date-time.');
+        }
+        changes.date = input.date;
+      }
+      if (Object.keys(changes).length === 0) {
+        invalid('At least one event field must be provided.');
+      }
+
+      return repository.updateEvent({ ...event, ...changes });
+    },
+
     async publishEvent(eventId, organizerId) {
       const event = await repository.getEvent(eventId);
       if (!event) {
         throw new DomainError(`Event "${eventId}" was not found.`, 'NOT_FOUND');
       }
       assertOrganizer(event, organizerId);
-      if (event.status !== 'draft') {
-        throw new DomainError('Only a draft event can be published.', 'INVALID_STATE');
+      if (event.status !== 'draft' && event.status !== 'unpublished') {
+        throw new DomainError('Only a draft or unpublished event can be published.', 'INVALID_STATE');
       }
       if (event.tiers.length === 0) {
         throw new DomainError('Event cannot be published without ticket tiers.', 'INVALID_STATE');
       }
       event.status = 'published';
+      return repository.updateEvent(event);
+    },
+
+    async unpublishEvent(eventId, organizerId) {
+      const event = await repository.getEvent(eventId);
+      if (!event) {
+        throw new DomainError(`Event "${eventId}" was not found.`, 'NOT_FOUND');
+      }
+      assertOrganizer(event, organizerId);
+      if (event.status !== 'published') {
+        throw new DomainError('Only a published event can be unpublished.', 'INVALID_STATE');
+      }
+      event.status = 'unpublished';
       return repository.updateEvent(event);
     },
 

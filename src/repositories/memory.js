@@ -110,6 +110,16 @@ export function createMemoryRepository() {
       return booking;
     },
 
+    async checkInBooking(reference, eventId, checkedInAt) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.eventId !== eventId || booking.status !== 'paid') {
+        return null;
+      }
+      booking.status = 'checked_in';
+      booking.checkedInAt = checkedInAt;
+      return booking;
+    },
+
     async transitionBookingAndRelease(reference, expectedStatus, nextStatus, cancelReason = null) {
       const booking = bookings.get(reference);
       if (!booking || booking.status !== expectedStatus) {

@@ -7,6 +7,7 @@ import { createMemoryRepository } from '../src/repositories/memory.js';
 async function withServer(run, options) {
   const server = createApp({
     tokenSecret: 'build-4-test-secret',
+    ticketTokenSecret: 'build-4-ticket-test-secret',
     ...options,
     repository: options?.repository ?? createMemoryRepository(),
   });
@@ -138,6 +139,13 @@ test('Build 4 API creates, publishes, searches and books over HTTP', async () =>
     assert.equal(published.response.status, 200);
     assert.equal(published.data.event.status, 'published');
 
+    const forbiddenUnpublish = await request(baseUrl, `/api/events/${event.id}/unpublish`, {
+      method: 'POST',
+      userId: 'organizer-2',
+    });
+    assert.equal(forbiddenUnpublish.response.status, 403);
+    assert.equal(forbiddenUnpublish.data.error.code, 'FORBIDDEN');
+
     const search = await request(
       baseUrl,
       '/api/events?q=TECH&city=lagos&maxPriceCents=6000&sort=price',
@@ -162,6 +170,23 @@ test('Build 4 API creates, publishes, searches and books over HTTP', async () =>
     );
     assert.equal(paid.response.status, 200);
     assert.equal(paid.data.booking.status, 'paid');
+
+    const unpublished = await request(baseUrl, `/api/events/${event.id}/unpublish`, {
+      method: 'POST',
+      userId: 'organizer-1',
+    });
+    assert.equal(unpublished.response.status, 200);
+    assert.equal(unpublished.data.event.status, 'unpublished');
+
+    const hiddenSearch = await request(baseUrl, `/api/events?q=TECH`);
+    assert.deepEqual(hiddenSearch.data, []);
+
+    const republished = await request(baseUrl, `/api/events/${event.id}/publish`, {
+      method: 'POST',
+      userId: 'organizer-1',
+    });
+    assert.equal(republished.response.status, 200);
+    assert.equal(republished.data.event.status, 'published');
   });
 });
 

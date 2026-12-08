@@ -1,4 +1,11 @@
-import { addTicketTier, createEvent, getCurrentUser, publishEvent } from '../api.js';
+import {
+  addTicketTier,
+  createEvent,
+  getCurrentUser,
+  publishEvent,
+  unpublishEvent,
+  updateEvent,
+} from '../api.js';
 import { clearSession } from '../session.js';
 
 const status = document.getElementById('organizer-status');
@@ -6,8 +13,10 @@ const errorMessage = document.getElementById('organizer-error');
 const eventPanel = document.getElementById('event-panel');
 const tierPanel = document.getElementById('tier-panel');
 const eventForm = document.getElementById('event-form');
+const editEventForm = document.getElementById('edit-event-form');
 const tierForm = document.getElementById('tier-form');
 const publishButton = document.getElementById('publish-button');
+const unpublishButton = document.getElementById('unpublish-button');
 const eventTitle = document.getElementById('current-event-title');
 let currentEvent;
 let hasTier = false;
@@ -21,6 +30,15 @@ function setBusy(form, busy, label) {
   } else {
     button.textContent = button.dataset.originalText || button.textContent;
   }
+}
+
+function populateEditForm(event) {
+  editEventForm.elements.title.value = event.title;
+  editEventForm.elements.city.value = event.city;
+  editEventForm.elements.venue.value = event.venue;
+  const date = new Date(event.date);
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  editEventForm.elements.date.value = date.toISOString().slice(0, 16);
 }
 
 async function initialize() {
@@ -53,6 +71,7 @@ eventForm.addEventListener('submit', async (event) => {
     const result = await createEvent(values);
     currentEvent = result.event;
     eventTitle.textContent = `Ticket tiers for ${currentEvent.title}`;
+    populateEditForm(currentEvent);
     eventPanel.hidden = true;
     tierPanel.hidden = false;
     status.textContent = 'Draft event created. Add at least one tier, then publish it.';
@@ -62,6 +81,30 @@ eventForm.addEventListener('submit', async (event) => {
     errorMessage.hidden = false;
   } finally {
     setBusy(eventForm, false);
+  }
+});
+
+editEventForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!currentEvent) {
+    return;
+  }
+  errorMessage.hidden = true;
+  setBusy(editEventForm, true, 'Saving event...');
+  try {
+    const values = Object.fromEntries(new FormData(editEventForm));
+    values.date = new Date(values.date).toISOString();
+    const result = await updateEvent(currentEvent.id, values);
+    currentEvent = result.event;
+    eventTitle.textContent = `Ticket tiers for ${currentEvent.title}`;
+    populateEditForm(currentEvent);
+    status.textContent = 'Event details saved.';
+    status.hidden = false;
+  } catch (error) {
+    errorMessage.textContent = error.message || 'Event details could not be saved.';
+    errorMessage.hidden = false;
+  } finally {
+    setBusy(editEventForm, false);
   }
 });
 
@@ -100,14 +143,39 @@ publishButton.addEventListener('click', async () => {
     status.hidden = false;
     tierForm.hidden = true;
     publishButton.hidden = true;
+    unpublishButton.hidden = false;
+    currentEvent.status = 'published';
   } catch (error) {
     errorMessage.textContent = error.message || 'The event could not be published.';
     errorMessage.hidden = false;
     publishButton.disabled = false;
   } finally {
-    if (!publishButton.hidden) {
-      publishButton.textContent = 'Publish event';
-    }
+    publishButton.textContent = 'Publish event';
+  }
+});
+
+unpublishButton.addEventListener('click', async () => {
+  if (!currentEvent || currentEvent.status !== 'published') {
+    return;
+  }
+  errorMessage.hidden = true;
+  unpublishButton.disabled = true;
+  unpublishButton.textContent = 'Unpublishing...';
+  try {
+    const result = await unpublishEvent(currentEvent.id);
+    currentEvent = result.event;
+    status.textContent = 'Your event is unpublished and hidden from attendees.';
+    status.hidden = false;
+    editEventForm.hidden = false;
+    publishButton.hidden = false;
+    publishButton.disabled = false;
+    unpublishButton.hidden = true;
+  } catch (error) {
+    errorMessage.textContent = error.message || 'The event could not be unpublished.';
+    errorMessage.hidden = false;
+  } finally {
+    unpublishButton.disabled = false;
+    unpublishButton.textContent = 'Unpublish event';
   }
 });
 

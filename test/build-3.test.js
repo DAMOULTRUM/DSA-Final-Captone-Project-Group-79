@@ -102,7 +102,10 @@ test('configuration defaults to port 3000 and validates PORT', () => {
 });
 
 async function withServer(run) {
-  const server = createApp({ tokenSecret: 'build-3-test-secret' });
+  const server = createApp({
+    tokenSecret: 'build-3-test-secret',
+    ticketTokenSecret: 'build-3-ticket-test-secret',
+  });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
@@ -141,7 +144,11 @@ test('HTTP server returns JSON errors for unknown API routes and malformed JSON'
       throw new Error('private server detail');
     });
 
-    const server = createApp({ router, tokenSecret: 'build-3-test-secret' });
+    const server = createApp({
+      router,
+      tokenSecret: 'build-3-test-secret',
+      ticketTokenSecret: 'build-3-ticket-test-secret',
+    });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     try {

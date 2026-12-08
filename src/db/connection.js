@@ -60,13 +60,14 @@ export function openDatabase(databasePath = DEFAULT_DATABASE_PATH) {
             status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'refunding', 'cancelled', 'refunded', 'checked_in')),
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             cancel_reason TEXT CHECK (cancel_reason IS NULL OR cancel_reason IN ('user', 'expired')),
+            checked_in_at TEXT,
             FOREIGN KEY (attendee_id) REFERENCES users(id),
             FOREIGN KEY (event_id) REFERENCES events(id),
             FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id)
           );
           INSERT INTO bookings_build8
-            (id, reference, attendee_id, event_id, tier_id, quantity, amount_cents, status, created_at, cancel_reason)
-          SELECT id, reference, attendee_id, event_id, tier_id, quantity, amount_cents, status, ${createdAt}, NULL
+            (id, reference, attendee_id, event_id, tier_id, quantity, amount_cents, status, created_at, cancel_reason, checked_in_at)
+          SELECT id, reference, attendee_id, event_id, tier_id, quantity, amount_cents, status, ${createdAt}, NULL, NULL
           FROM bookings;
           DROP TABLE bookings;
           ALTER TABLE bookings_build8 RENAME TO bookings;
@@ -90,6 +91,9 @@ export function openDatabase(databasePath = DEFAULT_DATABASE_PATH) {
   );
   if (!refreshedBookingColumns.has('cancel_reason')) {
     database.exec('ALTER TABLE bookings ADD COLUMN cancel_reason TEXT');
+  }
+  if (!refreshedBookingColumns.has('checked_in_at')) {
+    database.exec('ALTER TABLE bookings ADD COLUMN checked_in_at TEXT');
   }
 
   return database;

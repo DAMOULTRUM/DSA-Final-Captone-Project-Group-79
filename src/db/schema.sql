@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'refunding', 'cancelled', 'refunded', 'checked_in')),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   cancel_reason TEXT CHECK (cancel_reason IS NULL OR cancel_reason IN ('user', 'expired')),
+  checked_in_at TEXT,
   FOREIGN KEY (attendee_id) REFERENCES users(id),
   FOREIGN KEY (event_id) REFERENCES events(id),
   FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id)

@@ -13,9 +13,13 @@ import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
 import { systemClock } from '../lib/clock.js';
 import { createMaintenanceJob, DEFAULT_BOOKING_HOLD_MS, scheduleMaintenance } from '../jobs/maintenance.js';
 import { createAuthService } from '../services/authService.js';
+import { createCheckinService } from '../services/checkinService.js';
 import { requireRole, requireUser } from './guards.js';
 import { registerAuthRoutes } from '../routes/auth.js';
 import { createRouter } from './router.js';
+import { applySecurityHeaders } from './securityHeaders.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
+import { signTicketToken } from '../lib/ticketToken.js';
 
 const DEFAULT_PUBLIC_DIR = fileURLToPath(new URL('../../public/', import.meta.url));
 
@@ -50,6 +54,9 @@ const ERROR_STATUSES = new Map([
   ['ALREADY_ON_WAITLIST', 409],
   ['OFFER_EXPIRED', 409],
   ['BOOKING_EXPIRED', 409],
+  ['INVALID', 400],
+  ['DUPLICATE_SCAN', 409],
+  ['RATE_LIMITED', 429],
 ]);
 
 function sendJson(response, statusCode, value) {
@@ -62,7 +69,13 @@ function sendError(response, error) {
   const code = isDomainError ? error.code : 'INTERNAL_ERROR';
   const message = isDomainError ? error.message : 'An unexpected error occurred.';
   sendJson(response, ERROR_STATUSES.get(code) ?? (isDomainError ? 400 : 500), {
-    error: { code, message },
+    error: {
+      code,
+      message,
+      ...(isDomainError && error.details && typeof error.details === 'object'
+        ? error.details
+        : {}),
+    },
   });
 }
 
@@ -174,6 +187,7 @@ export function createApp({
   repository,
   paymentGateway = createMockPaymentGateway(),
   tokenSecret = process.env.AUTH_TOKEN_SECRET,
+  ticketTokenSecret = process.env.TICKET_TOKEN_SECRET,
   tokenExpiresInSeconds,
   clock = systemClock,
   bookingHoldMs = DEFAULT_BOOKING_HOLD_MS,
@@ -182,6 +196,12 @@ export function createApp({
 } = {}) {
   if (typeof tokenSecret !== 'string' || tokenSecret.length === 0) {
     throw new Error('AUTH_TOKEN_SECRET must be set before creating the application.');
+  }
+  if (typeof ticketTokenSecret !== 'string' || ticketTokenSecret.length === 0) {
+    throw new Error('TICKET_TOKEN_SECRET must be set before creating the application.');
+  }
+  if (ticketTokenSecret === tokenSecret) {
+    throw new Error('TICKET_TOKEN_SECRET must be different from AUTH_TOKEN_SECRET.');
   }
   const ownsRepository = repository === undefined;
   const activeRepository = repository ?? createSqliteRepository();
@@ -198,6 +218,17 @@ export function createApp({
   const bookingService = createBookingService(activeRepository, paymentGateway, {
     clock,
     seatService,
+  });
+  const checkinService = createCheckinService(activeRepository, {
+    secret: ticketTokenSecret,
+    clock,
+  });
+  const loginRateLimit = createRateLimiter({
+    now: () => clock.now().getTime(),
+  });
+  const checkinRateLimit = createRateLimiter({
+    limit: 5,
+    now: () => clock.now().getTime(),
   });
   const runMaintenance = createMaintenanceJob({
     repository: activeRepository,
@@ -218,6 +249,20 @@ export function createApp({
   const authenticate = (request) => requireUser(request, guardOptions);
   const requireOrganizer = requireRole('organizer', guardOptions);
   const requireAttendee = requireRole('attendee', guardOptions);
+  const requireStaff = requireRole('staff', guardOptions);
+
+  function withTicketToken(booking) {
+    if (booking.status !== 'paid' && booking.status !== 'checked_in') {
+      return booking;
+    }
+    return {
+      ...booking,
+      ticketToken: signTicketToken(booking.reference, {
+        secret: ticketTokenSecret,
+        now: clock.now().getTime(),
+      }),
+    };
+  }
 
   registerAuthRoutes(router, authService, { requireUser: authenticate });
 
@@ -241,9 +286,21 @@ export function createApp({
     sendResult(response, 201, { tier });
   });
 
+  router.patch('/api/events/:id', async (request, response, params) => {
+    const user = await requireOrganizer(request);
+    const event = await eventService.updateEvent(params.id, request.body, user.id);
+    sendResult(response, 200, { event });
+  });
+
   router.post('/api/events/:id/publish', async (request, response, params) => {
     const user = await requireOrganizer(request);
     const event = await eventService.publishEvent(params.id, user.id);
+    sendResult(response, 200, { event });
+  });
+
+  router.post('/api/events/:id/unpublish', async (request, response, params) => {
+    const user = await requireOrganizer(request);
+    const event = await eventService.unpublishEvent(params.id, user.id);
     sendResult(response, 200, { event });
   });
 
@@ -284,13 +341,14 @@ export function createApp({
 
   router.get('/api/bookings', async (request, response) => {
     const user = await requireAttendee(request);
-    sendResult(response, 200, await bookingService.listBookings(user.id));
+    const bookings = await bookingService.listBookings(user.id);
+    sendResult(response, 200, bookings.map(withTicketToken));
   });
 
   router.get('/api/bookings/:reference', async (request, response, params) => {
     const user = await requireAttendee(request);
     const booking = await bookingService.getBooking(params.reference, user.id);
-    sendResult(response, 200, { booking });
+    sendResult(response, 200, { booking: withTicketToken(booking) });
   });
 
   router.post('/api/bookings/:reference/pay', async (request, response, params) => {
@@ -335,12 +393,40 @@ export function createApp({
     sendResult(response, 200, { booking });
   });
 
+  router.post('/api/checkin', async (request, response) => {
+    await requireStaff(request);
+    const result = await checkinService.checkIn(request.body);
+    sendResult(response, 200, { checkIn: result });
+  });
+
   const server = createServer((request, response) => {
+    applySecurityHeaders(response);
     void (async () => {
       try {
         const url = new URL(request.url, 'http://localhost');
         if (url.pathname === '/health' && request.method !== 'GET') {
           throw new DomainError('Resource was not found.', 'NOT_FOUND');
+        }
+
+        const limiter = request.method === 'POST' && url.pathname === '/api/auth/login'
+          ? loginRateLimit
+          : request.method === 'POST' && url.pathname === '/api/checkin'
+            ? checkinRateLimit
+            : null;
+        if (limiter) {
+          const result = limiter.consume(request.socket.remoteAddress || 'unknown');
+          if (!result.allowed) {
+            const retryAfterSeconds = Math.ceil(result.retryAfterMs / 1000);
+            response.setHeader('retry-after', String(retryAfterSeconds));
+            sendError(
+              response,
+              new DomainError(
+                'Too many attempts. Please wait before trying again.',
+                'RATE_LIMITED',
+              ),
+            );
+            return;
+          }
         }
 
         const match = router.match(request.method, url.pathname);

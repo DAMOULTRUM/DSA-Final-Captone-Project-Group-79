@@ -1,16 +1,19 @@
-# API examples (Build 8)
+# API examples (Build 9)
 
 Every call the API supports, with `curl.exe`, in the order you would use them.
-Set the signing secret before starting the server:
+Set different signing secrets before starting the server:
 
 ```powershell
 $env:AUTH_TOKEN_SECRET = "replace-this-with-a-long-random-secret"
+$env:TICKET_TOKEN_SECRET = "replace-this-with-a-different-random-secret"
 npm start          # listens on http://localhost:3000
 ```
 
 The API persists events and bookings in SQLite. Never commit the signing
-secret. Copy the event id, tier id, and booking reference from each response
-into the variables below.
+secrets. Copy the event id, tier id, and booking reference from each response
+into the variables below. Staff use the check-in page at
+`http://localhost:3000/checkin.html`; they enter the event id and paste a ticket
+code, or scan the code with a supported browser camera.
 
 ## Sign up and authenticate
 
@@ -87,8 +90,8 @@ Every error has the same shape:
 | `EVENT_STARTED` | 409 | A booking cannot be cancelled after its event starts |
 | `NOT_SOLD_OUT`, `ALREADY_ON_WAITLIST`, `OFFER_EXPIRED` | 409 | Waitlist action is invalid for the current state |
 | `REFUND_FAILED` | 502 | The mock gateway could not complete a refund |
-| `FORBIDDEN` | 403 | Caller does not own the event or booking |
-| `NOT_FOUND` | 404 | Event, tier, booking, or route does not exist |
+| `FORBIDDEN` | 403 | Caller lacks the required role or does not own the event |
+| `NOT_FOUND` | 404 | Event, tier, booking, or route does not exist; a booking owned by another attendee is concealed |
 | `SOLD_OUT`, `INVALID_STATE`, `INVALID_TRANSITION` | 409 | Request conflicts with available inventory or booking state |
 
 ## 1. Create an event (organizer)
@@ -107,6 +110,19 @@ Invoke-TicketingApiJson -Uri "$API/api/events" -Token $ORGANIZER_TOKEN -Body @{
 ```powershell
 $EVENT_ID = "<event-id-from-response>"
 ```
+
+## 1a. Edit event details (organizer)
+
+The organizer who created the event can update any provided event fields:
+
+```powershell
+Invoke-TicketingApiJson -Method PATCH -Uri "$API/api/events/$EVENT_ID" -Token $ORGANIZER_TOKEN -Body @{
+  title = "Lagos Product Meetup"
+  venue = "Civic Centre"
+}
+```
+
+`200` with the updated event. Other organizers receive `403 FORBIDDEN`.
 
 ## 2. Add a ticket tier (organizer)
 
@@ -135,6 +151,16 @@ curl.exe -i -X POST "$API/api/events/$EVENT_ID/publish" `
 
 `200` with `"status":"published"`. An event with no tiers gets `409
 INVALID_STATE`.
+
+Unpublish a published event to remove it from attendee search:
+
+```powershell
+curl.exe -i -X POST "$API/api/events/$EVENT_ID/unpublish" `
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
+```
+
+The event owner receives `200` with `"status":"unpublished"`. The owner can
+publish it again later.
 
 ## 4. Search published events (anyone)
 

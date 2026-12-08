@@ -14,9 +14,9 @@ You will build a full-stack ticketing platform over nine weekly Build sessions, 
 
 | Role | What they can do |
 |---|---|
-| **Organizer** | Create, edit and publish events and ticket tiers. See bookings for their own events only. |
+| **Organizer** | Create and edit events, add ticket tiers, and publish or unpublish events. |
 | **Attendee** | Browse and search events, book tickets, pay (mock payment), cancel and get a refund, join waitlists, see their own tickets. |
-| **Staff** | Scan tickets at the door for events they are assigned to. Nothing else. |
+| **Staff** | Check tickets at the door. |
 
 The finished project has a website (HTML, CSS, JavaScript), a JavaScript API, and a database. Payments are simulated: no real money moves.
 
@@ -67,7 +67,8 @@ For every Build class, work on a branch named `build-N` (for example `build-2`),
 - **Backend:** Node.js 22.13 or newer, JavaScript API
 - **Database:** SQLite
 - **Tests:** Node's built-in test runner
-- No outside packages are needed. Check your Node version with `node --version`.
+- The vendored browser QR encoder is `qrcode-generator@2.0.4`. Run `npm install`
+  to restore the project dependency. Check your Node version with `node --version`.
 
 ## Build 1: run it
 
@@ -84,11 +85,12 @@ If it is lower, install the current LTS from https://nodejs.org and open a new t
 ### 2. Get the code
 
 ```bash
-git clone https://github.com/dejibimbolaAyo/das-2026-capstone-project.git
-cd das-2026-capstone-project
+git clone https://github.com/DAMOULTRUM/DSA-Final-Captone-Project-Group-79.git
+cd DSA-Final-Captone-Project-Group-79
 ```
 
-There is nothing to `npm install`. The project uses no outside packages.
+Run `npm install` to restore the vendored QR encoder dependency; the rest of the
+application uses Node.js built-ins.
 
 ### 3. Run the demo
 
@@ -133,6 +135,7 @@ Follow the "Done when" list in [docs/build-1.md](docs/build-1.md). Work on a bra
 - [docs/milestones.md](docs/milestones.md): the nine Builds at a glance, with a glossary.
 - [docs/build-1.md](docs/build-1.md) to [docs/build-9.md](docs/build-9.md): one file per Build, with its deliverables and its user stories with acceptance criteria.
 - [docs/user-stories.md](docs/user-stories.md): the product backlog and the definition of done.
+- [docs/security-checklist.md](docs/security-checklist.md): Build 9 secrets, check-in, and response-header safeguards.
 
 ## Rules of the road
 

@@ -109,6 +109,21 @@ export function addTicketTier(eventId, input) {
   });
 }
 
+export function updateEvent(eventId, input) {
+  return request(`/events/${encodeURIComponent(eventId)}`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
 export function publishEvent(eventId) {
   return request(`/events/${encodeURIComponent(eventId)}/publish`, { method: 'POST' });
+}
+
+export function unpublishEvent(eventId) {
+  return request(`/events/${encodeURIComponent(eventId)}/unpublish`, { method: 'POST' });
+}
+
+export function checkIn(input) {
+  return request('/checkin', { method: 'POST', body: input });
 }

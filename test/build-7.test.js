@@ -13,6 +13,7 @@ async function withServer(run, repository = createSqliteRepository(openDatabase(
   const server = createApp({
     repository,
     tokenSecret: SECRET,
+    ticketTokenSecret: 'build-7-ticket-test-secret',
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -136,6 +137,49 @@ test('server rejects a valid user with the wrong role', async () => {
     });
     assert.equal(response.response.status, 403);
     assert.equal(response.data.error.code, 'FORBIDDEN');
+  });
+});
+
+test('only an event owner can update event details', async () => {
+  await withServer(async (baseUrl) => {
+    const organizer = await signup(baseUrl, 'event-owner@example.test', 'organizer');
+    const otherOrganizer = await signup(baseUrl, 'other-organizer@example.test', 'organizer');
+    const created = await request(baseUrl, '/api/events', {
+      method: 'POST',
+      token: organizer.data.token,
+      body: {
+        title: 'Original Event',
+        city: 'Lagos',
+        venue: 'Hall',
+        date: '2027-01-01',
+      },
+    });
+    const eventId = created.data.event.id;
+    const changes = { title: 'Updated Event' };
+
+    const forbidden = await request(baseUrl, `/api/events/${eventId}`, {
+      method: 'PATCH',
+      token: otherOrganizer.data.token,
+      body: changes,
+    });
+    assert.equal(forbidden.response.status, 403);
+    assert.equal(forbidden.data.error.code, 'FORBIDDEN');
+
+    const updated = await request(baseUrl, `/api/events/${eventId}`, {
+      method: 'PATCH',
+      token: organizer.data.token,
+      body: changes,
+    });
+    assert.equal(updated.response.status, 200);
+    assert.equal(updated.data.event.title, 'Updated Event');
+
+    const emptyUpdate = await request(baseUrl, `/api/events/${eventId}`, {
+      method: 'PATCH',
+      token: organizer.data.token,
+      body: {},
+    });
+    assert.equal(emptyUpdate.response.status, 400);
+    assert.equal(emptyUpdate.data.error.code, 'VALIDATION');
   });
 });
 

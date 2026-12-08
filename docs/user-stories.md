@@ -6,7 +6,7 @@ Each Build is one sprint. The "Build" column says which build finishes the story
 
 | Role | Does |
 |---|---|
-| Organizer | Creates, edits and publishes events and ticket tiers |
+| Organizer | Creates and edits events, adds ticket tiers, publishes and unpublishes events |
 | Attendee | Browses, books, pays, cancels, joins waitlists |
 | Staff | Checks people in at the door |
 

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Create and publish events on OpenStage.">
+    <meta name="description" content="Create, edit and publish events on OpenStage.">
     <title>Organizer dashboard | OpenStage</title>
     <link rel="stylesheet" href="css/styles.css">
     <script type="module" src="js/pages/organizer.js"></script>
@@ -30,6 +30,14 @@
       </section>
       <section class="account-panel" id="tier-panel" hidden>
         <h2 id="current-event-title">Add ticket tiers</h2>
+        <form id="edit-event-form" class="account-form">
+          <h3>Edit event details</h3>
+          <label>Event title<input name="title" required></label>
+          <label>City<input name="city" required></label>
+          <label>Venue<input name="venue" required></label>
+          <label>Date and time<input name="date" type="datetime-local" required></label>
+          <button class="button button--light" type="submit">Save event details</button>
+        </form>
         <form id="tier-form" class="account-form">
           <label>Tier name<input name="name" required></label>
           <label>Price (in kobo / cents)<input name="priceCents" type="number" min="0" step="1" required></label>
@@ -37,6 +45,7 @@
           <button class="button button--primary" type="submit">Add tier</button>
         </form>
         <button class="button button--light" id="publish-button" type="button" disabled>Publish event</button>
+        <button class="button button--light" id="unpublish-button" type="button" hidden>Unpublish event</button>
       </section>
     </main>
     <footer class="site-footer">

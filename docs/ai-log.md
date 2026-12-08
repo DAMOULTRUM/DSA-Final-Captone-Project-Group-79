@@ -85,3 +85,17 @@ FK (Foreign Key) which links a record to a related record in another table are m
 - **What I asked:** Add the time-based refund policy, paid-booking cancellation, sold-out waitlists with timed offers, expiring unpaid holds, browser flows, and focused tests.
 - **What came back:** Added the refund/clock modules, atomic seat release and status transitions, SQLite waitlist persistence and migration, maintenance job, API routes, and attendee UI for cancellation previews and offers.
 - **What was wrong (or "nothing"):** The prompt did not specify hold or offer durations; I confirmed 10 minutes for each. The expired-hold path also needed to distinguish a system-expired booking from a user-cancelled booking so later payment attempts return `BOOKING_EXPIRED`. All 54 automated tests pass. The instructor-provided debugging exercise was not available yet.
+
+## Build 9
+
+### Prompt 1: QR check-in, CI and security (docs/build-9.md)
+- **What I asked:** Add signed ticket tokens, staff-only check-in with atomic duplicate protection, security headers, IP rate limits, CI, and security documentation.
+- **What came back:** Added token signing, atomic SQLite check-in timestamps, staff role checks, a paste/camera check-in page, rate limits, response headers, migration coverage, CI, secret-handling documentation, and QR display for paid tickets using the vendored encoder. The full automated suite passes.
+- **What was wrong (or "nothing"):** The encoder was missing initially, so I followed the requested qrcode-generator 2.0.4 dependency and preserved its MIT notices when vendoring it. Browser preview, multiple unique QR images, print styling and check-in were exercised. This browser does not implement `BarcodeDetector`, so physical camera scanning was not verified; manual code entry works. Check-in also requires the event id to reject tickets for another event.
+
+## Builds 1–9 follow-up audit
+
+### Prompt 1: Verify the full capstone and fix confirmed gaps
+- **What I asked:** Check the completed Builds 1–9 against their requirements and correct confirmed errors without broadening the product scope.
+- **What came back:** Added organizer-owned event detail updates, event unpublishing and republishing through the API and organizer screen; added ownership, validation, unpublish and republish coverage; corrected the repository clone URL, role descriptions, and attendee booking privacy error code in the documentation.
+- **What was wrong (or "nothing"):** The API and organizer screen had no event-update or unpublish flow despite the published acceptance criteria. The README pointed to a different repository and claimed organizer booking visibility and event-assigned staff features that the app did not provide. The Build 7 story also said `FORBIDDEN` for cross-attendee booking reads, while the implementation intentionally conceals those records with `NOT_FOUND`. A browser smoke test exposed a stale "Publishing..." button label when an event was unpublished; this was corrected. The instructor-provided debugging exercise remains unavailable, so its placeholder is not a completed write-up.

@@ -38,6 +38,7 @@ function bookingFromRow(row) {
     status: row.status,
     createdAt: row.created_at,
     cancelReason: row.cancel_reason ?? null,
+    checkedInAt: row.checked_in_at ?? null,
   };
 }
 
@@ -291,6 +292,17 @@ export function createSqliteRepository(database = openDatabase()) {
       const result = database.prepare(
         'UPDATE bookings SET status = ? WHERE reference = ? AND status = ?',
       ).run(nextStatus, reference, expectedStatus);
+      return Number(result.changes) === 0
+        ? null
+        : bookingFromRow(getBookingStatement.get(reference));
+    },
+
+    async checkInBooking(reference, eventId, checkedInAt) {
+      const result = database.prepare(
+        `UPDATE bookings
+         SET status = 'checked_in', checked_in_at = ?
+         WHERE reference = ? AND event_id = ? AND status = 'paid'`,
+      ).run(checkedInAt, reference, eventId);
       return Number(result.changes) === 0
         ? null
         : bookingFromRow(getBookingStatement.get(reference));

@@ -25,7 +25,10 @@ function showError(error) {
 }
 
 function renderBooking(booking) {
-  const card = el('article', { className: 'booking-card' }, [
+  const card = el('article', {
+    className: 'booking-card',
+    'data-status': booking.status,
+  }, [
     el('div', {}, [
       el('p', { className: 'eyebrow eyebrow--dark' }, `${booking.quantity} ticket${booking.quantity === 1 ? '' : 's'}`),
       el('h2', {}, `Booking ${booking.reference}`),
@@ -34,6 +37,10 @@ function renderBooking(booking) {
     ]),
     el('strong', {}, formatPrice(booking.amountCents)),
   ]);
+
+  if (booking.status === 'paid' || booking.status === 'checked_in') {
+    appendTicketQr(card, booking);
+  }
 
   if (booking.status === 'pending') {
     const payButton = el('button', { className: 'button button--primary', type: 'button' }, 'Complete mock payment');
@@ -90,6 +97,69 @@ function renderBooking(booking) {
   }
 
   return card;
+}
+
+function appendTicketQr(card, booking) {
+  if (card.querySelector('.ticket-qr')) {
+    return;
+  }
+
+  const container = el('section', {
+    className: 'ticket-qr',
+    role: 'group',
+    'aria-label': `QR ticket for booking ${booking.reference || 'unknown'}`,
+  });
+  const showError = (message) => {
+    container.append(el('p', { className: 'error-message', role: 'alert' }, message));
+  };
+
+  if (typeof booking.reference !== 'string' || booking.reference.trim().length === 0) {
+    showError('A ticket reference is missing, so a QR code could not be generated.');
+    card.append(container);
+    return;
+  }
+  if (typeof booking.ticketToken !== 'string' || booking.ticketToken.length === 0) {
+    showError('The signed ticket code is missing. Refresh your tickets and try again.');
+    card.append(container);
+    return;
+  }
+  if (typeof window.qrcode !== 'function') {
+    showError('The QR encoder could not be loaded. Refresh this page or contact support.');
+    card.append(container);
+    return;
+  }
+
+  try {
+    const qr = window.qrcode(0, 'M');
+    qr.addData(booking.ticketToken);
+    qr.make();
+    const dataUrl = qr.createDataURL(6, 4);
+    if (
+      typeof dataUrl !== 'string' ||
+      !/^data:image\/gif;base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)
+    ) {
+      throw new Error('The QR encoder returned an invalid image.');
+    }
+
+    const image = el('img', {
+      className: 'ticket-qr__image',
+      src: dataUrl,
+      alt: `Scannable ticket QR code for booking ${booking.reference}`,
+      width: 276,
+      height: 276,
+    });
+    container.append(
+      image,
+      el('p', { className: 'muted ticket-qr__caption' }, [
+        'Scan for entry · Ticket reference ',
+        el('strong', {}, booking.reference),
+      ]),
+    );
+  } catch {
+    showError('The ticket QR code could not be generated. Refresh your tickets and try again.');
+  }
+
+  card.append(container);
 }
 
 function renderOffers(offers) {
