@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Validate OpenStage tickets at the event door.">
+    <title>Staff check-in | OpenStage</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/pages/checkin.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="index.html"><span class="brand__mark" aria-hidden="true">O</span><span>openstage</span></a>
+      <a class="header-link" href="index.html">Browse events</a>
+    </header>
+    <main class="account-page">
+      <p class="eyebrow eyebrow--dark">Door staff</p>
+      <h1 class="account-title">Ticket check-in.</h1>
+      <p class="page-status" id="checkin-status" role="status" aria-live="polite">Checking staff access…</p>
+      <p class="error-message" id="checkin-error" role="alert" hidden></p>
+      <section class="account-panel" id="checkin-panel" hidden>
+        <form class="account-form" id="checkin-form">
+          <label for="event-id">Event ID
+            <input id="event-id" name="eventId" autocomplete="off" required>
+          </label>
+          <label for="ticket-code">Ticket code
+            <textarea id="ticket-code" name="code" rows="4" autocomplete="off" required></textarea>
+          </label>
+          <div class="checkin-actions">
+            <button class="button button--primary" id="submit-checkin" type="submit">Check in ticket</button>
+            <button class="button button--light" id="scan-ticket" type="button">Scan with camera</button>
+          </div>
+          <video id="scanner-video" aria-label="Camera QR scanner" playsinline hidden></video>
+          <p class="muted" id="scanner-status" role="status" aria-live="polite"></p>
+        </form>
+        <p class="checkout-status" id="checkin-result" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <a class="brand brand--footer" href="index.html"><span class="brand__mark" aria-hidden="true">O</span><span>openstage</span></a>
+      <p>Good nights make good stories.</p>
+      <span class="site-footer__year">Staff check-in</span>
+    </footer>
+  </body>
+</html>

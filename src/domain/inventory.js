@@ -1,6 +1,7 @@
 import { DomainError } from './errors.js';
 import { newId, newReference } from './ids.js';
 import { Queue } from './waitlistQueue.js';
+import { isIsoDate } from './dateUtils.js';
 
 function invalid(message) {
   throw new DomainError(message, 'VALIDATION');
@@ -72,9 +73,24 @@ export function createStore() {
 export function createEvent(store, input = {}) {
   validateStore(store);
   validateObject(input, 'Event');
+  const title = validateText(input.title === undefined ? input.name : input.title, 'Event title');
+  const city = validateText(input.city, 'Event city');
+  const venue = validateText(input.venue, 'Event venue');
+  const organizerId =
+    input.organizerId === undefined ? undefined : validateText(input.organizerId, 'Organizer id');
+  if (!isIsoDate(input.date)) {
+    invalid('Event date must be a valid ISO date or date-time.');
+  }
+
   const event = {
     id: newId(),
-    name: validateText(input.name, 'Event name'),
+    name: title,
+    title,
+    city,
+    venue,
+    date: input.date,
+    status: 'draft',
+    organizerId,
     tiers: new Map(),
   };
 
@@ -100,6 +116,10 @@ export function addTier(store, eventId, input = {}) {
     priceCents: input.priceCents,
     capacity: input.capacity,
     available: input.capacity,
+    sold: 0,
+    get seatsLeft() {
+      return this.available;
+    },
     waitlist: new Queue(),
   };
 
@@ -113,6 +133,10 @@ export function bookTickets(store, input = {}) {
   const attendee = validateText(input.attendeeName, 'Attendee name');
   validateQuantity(input.quantity);
 
+  if (event.status !== 'published') {
+    throw new DomainError('Tickets can only be booked for a published event.', 'INVALID_STATE');
+  }
+
   if (tier.available < input.quantity) {
     throw new DomainError(
       `Only ${tier.available} ticket(s) remain in "${tier.name}".`,
@@ -125,9 +149,9 @@ export function bookTickets(store, input = {}) {
     invalid('Booking total exceeds the safe whole-cent range.');
   }
 
-  const reference = newReference();
-  if (store.bookingsByReference.has(reference)) {
-    throw new DomainError('Could not generate a unique booking reference.', 'ID_COLLISION');
+  let reference = newReference();
+  while (store.bookingsByReference.has(reference)) {
+    reference = newReference();
   }
 
   const booking = {
@@ -138,10 +162,11 @@ export function bookTickets(store, input = {}) {
     attendeeName: attendee,
     quantity: input.quantity,
     totalCents,
-    status: 'confirmed',
+    status: 'pending',
   };
 
   tier.available -= input.quantity;
+  tier.sold += input.quantity;
   store.bookingsByReference.set(reference, booking);
   return booking;
 }
@@ -165,6 +190,7 @@ export function cancelBooking(store, reference) {
   }
 
   tier.available += booking.quantity;
+  tier.sold -= booking.quantity;
   booking.status = 'cancelled';
   return booking;
 }
@@ -192,4 +218,107 @@ export function joinWaitlist(store, input = {}) {
 
   tier.waitlist.enqueue(entry);
   return entry;
+}
+
+export function publishEvent(store, eventId, actorId) {
+  const event = getEvent(store, eventId);
+  const missing = [];
+
+  validateOrganizer(event, actorId);
+
+  if (typeof event.title !== 'string' || event.title.trim().length === 0) {
+    missing.push('title');
+  }
+  if (typeof event.city !== 'string' || event.city.trim().length === 0) {
+    missing.push('city');
+  }
+  if (typeof event.venue !== 'string' || event.venue.trim().length === 0) {
+    missing.push('venue');
+  }
+  if (!isIsoDate(event.date)) {
+    missing.push('date');
+  }
+  if (event.tiers.size === 0) {
+    missing.push('ticket tiers');
+  }
+
+  if (missing.length > 0) {
+    throw new DomainError(
+      `Event cannot be published; missing or invalid: ${missing.join(', ')}.`,
+      'INVALID_STATE',
+    );
+  }
+
+  event.status = 'published';
+  return event;
+}
+
+export function unpublishEvent(store, eventId, actorId) {
+  const event = getEvent(store, eventId);
+  validateOrganizer(event, actorId);
+
+  if (event.status !== 'published') {
+    throw new DomainError('Only a published event can be unpublished.', 'INVALID_STATE');
+  }
+
+  event.status = 'unpublished';
+  return event;
+}
+
+function validateOrganizer(event, actorId) {
+  if (event.organizerId !== undefined && actorId !== event.organizerId) {
+    throw new DomainError('Only the event organizer may change its publication status.', 'FORBIDDEN');
+  }
+}
+
+export function listEventSummaries(store, options = {}) {
+  validateStore(store);
+  validateObject(options, 'List options');
+  const publishedOnly = options.publishedOnly === undefined ? true : options.publishedOnly;
+  if (typeof publishedOnly !== 'boolean') {
+    invalid('publishedOnly must be a boolean.');
+  }
+
+  const events = [];
+  for (const event of store.events.values()) {
+    if (publishedOnly && event.status !== 'published') {
+      continue;
+    }
+
+    const tiers = Array.from(event.tiers.values(), (tier) => ({
+      id: tier.id,
+      name: tier.name,
+      priceCents: tier.priceCents,
+      capacity: tier.capacity,
+      available: tier.available,
+      seatsLeft: tier.available,
+      sold: tier.sold,
+    }));
+    const cheapestPriceCents = tiers.reduce(
+      (cheapest, tier) => Math.min(cheapest, tier.priceCents),
+      Infinity,
+    );
+    const availableSeats = tiers.reduce((total, tier) => {
+      const available = total + tier.available;
+      if (!Number.isSafeInteger(available)) {
+        invalid('Total available seats exceed the safe integer range.');
+      }
+      return available;
+    }, 0);
+
+    events.push({
+      id: event.id,
+      title: event.title,
+      name: event.name,
+      city: event.city,
+      venue: event.venue,
+      date: event.date,
+      status: event.status,
+      tiers,
+      cheapestPriceCents: tiers.length === 0 ? null : cheapestPriceCents,
+      availableSeats,
+    });
+  }
+
+  return events;
 }

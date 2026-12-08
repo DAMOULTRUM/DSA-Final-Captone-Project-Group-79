@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Event details and ticket checkout on OpenStage.">
+    <title>Event details | OpenStage</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/pages/event.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="OpenStage home">
+        <span class="brand__mark" aria-hidden="true">O</span>
+        <span>openstage</span>
+      </a>
+      <nav class="header-nav" aria-label="Account">
+        <a class="header-link" href="index.html"><span aria-hidden="true">←</span> All events</a>
+        <a class="header-link" href="login.html">Log in</a>
+        <a class="header-link" href="tickets.html">My tickets</a>
+      </nav>
+    </header>
+
+    <main class="event-page">
+      <p class="page-status" id="page-status" role="status" aria-live="polite">Loading event…</p>
+      <div id="event-content" hidden>
+        <section class="event-hero" id="event-hero" aria-labelledby="event-title"></section>
+        <div class="event-layout">
+          <section class="tier-section" aria-labelledby="ticket-heading">
+            <div class="section-heading section-heading--compact">
+              <div>
+                <p class="eyebrow eyebrow--dark">Pick your place</p>
+                <h2 id="ticket-heading">Choose your <span>tickets.</span></h2>
+              </div>
+              <p class="section-heading__note">Your booking is pending until payment is completed.</p>
+            </div>
+            <div class="tier-list" id="tier-list"></div>
+          </section>
+          <section class="checkout-panel" id="checkout-panel" aria-labelledby="checkout-heading" aria-live="polite" hidden></section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand brand--footer" href="index.html">
+        <span class="brand__mark" aria-hidden="true">O</span>
+        <span>openstage</span>
+      </a>
+      <p>Good nights make good stories.</p>
+      <span class="site-footer__year">Mock checkout · no real payment</span>
+    </footer>
+  </body>
+</html>

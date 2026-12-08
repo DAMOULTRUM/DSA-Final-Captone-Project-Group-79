@@ -6,16 +6,23 @@ import {
   createStore,
   findBookingByReference,
   joinWaitlist,
+  publishEvent,
 } from '../src/domain/inventory.js';
 import { DomainError } from '../src/domain/errors.js';
 
 const store = createStore();
-const event = createEvent(store, { name: 'Summer Sounds' });
+const event = createEvent(store, {
+  title: 'Summer Sounds',
+  city: 'Lagos',
+  venue: 'Freedom Park',
+  date: '2026-12-05',
+});
 const tier = addTier(store, event.id, {
   name: 'General admission',
   priceCents: 2500,
   capacity: 3,
 });
+publishEvent(store, event.id);
 
 const adaBooking = bookTickets(store, {
   eventId: event.id,

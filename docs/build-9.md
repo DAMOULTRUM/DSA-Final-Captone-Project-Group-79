@@ -54,7 +54,8 @@ Then paste the prompt below. When it answers, do not trust it yet: read the code
 
 ```text
 We are building Build 9 of the Event Ticketing capstone, in plain JavaScript
-(ES modules, Node 22.13 or newer, no outside packages). Read README.md,
+(ES modules, Node 22.13 or newer). Use only the approved qrcode-generator
+2.0.4 browser encoder; no other packages. Read README.md,
 docs/user-stories.md, docs/build-9.md and everything in src/, public/ and
 test/ before you write anything.
 
@@ -64,8 +65,9 @@ test/ before you write anything.
    different secret from the login tokens, from an environment variable, with
    no default value in production code.
 
-2. A QR code for every paid booking on tickets.html. The encoder is the
-   vendored public/js/qr.js; treat it as a black box and only call it.
+2. A QR code for every paid booking on tickets.html. Vendor the MIT-licensed
+   qrcode-generator 2.0.4 browser build at public/js/qr.js; treat it as a black
+   box and only call it.
 
 3. src/services/checkinService.js, POST /api/checkin and public/checkin.html
    (paste or scan a code), for staff only.
